@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Angel9.App.Controls"
+        x:Class="Angel9.App.Views.AboutWindow"
+        Title="About Angel9"
+        Icon="/Assets/angel9.ico"
+        Width="460" SizeToContent="Height"
+        CanResize="False" CanMinimize="False" CanMaximize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,28,28,20" Spacing="14">
+        <controls:BrandLogo Height="56" HorizontalAlignment="Left" Margin="0,0,0,6" />
+        <TextBlock x:Name="VersionText" FontWeight="SemiBold" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="A research tool for Rockstar RPF9 archives and texture pools: models, textures, metadata, audio, video and text." />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                   Text="MIT licence. Some code is ported from other open-source projects, listed in THIRD-PARTY-NOTICES.md. Not made by or affiliated with Rockstar Games." />
+        <StackPanel Spacing="2">
+            <TextBlock Text="Scan cache, name lists and recent files" Opacity="0.7" FontSize="12" />
+            <SelectableTextBlock x:Name="DataFolderText" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="Open data folder" Padding="14,5" Click="OnOpenDataFolderClick" />
+            <Button x:Name="CloseButton" Classes="accent" Content="Close" Padding="20,5" IsDefault="True" IsCancel="True" Click="OnCloseClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

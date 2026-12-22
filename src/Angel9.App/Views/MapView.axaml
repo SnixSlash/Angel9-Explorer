@@ -1,0 +1,416 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             xmlns:views="using:Angel9.App.Views"
+             xmlns:controls="using:Angel9.App.Controls"
+             xmlns:world="using:Angel9.Render.World"
+             xmlns:physics="using:Angel9.Formats.Physics"
+             x:Class="Angel9.App.Views.MapView"
+             x:DataType="vm:MapViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <Style Selector="TextBlock.group">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <Style Selector="RadioButton.segment">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Ellipse.legend">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="9" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+        <Style Selector="CheckBox.layer">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="4,0,8,0" />
+        </Style>
+        <Style Selector="ToggleButton.panel">
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- Before the map is read: why there is nothing, and what is happening. -->
+        <StackPanel IsVisible="{Binding !IsReady}" MaxWidth="560" Margin="32" Spacing="12"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="Map" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock x:Name="MapStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" Opacity="0.8" />
+            <ProgressBar IsVisible="{Binding IsLoading}" Minimum="0" Maximum="100" Value="{Binding Progress}" />
+            <Button x:Name="OpenGameButton" Classes="accent" Content="Open a game folder…" Padding="16,6"
+                    IsVisible="{Binding !HasGame}" Click="OnOpenGameClick" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.55" FontSize="12"
+                       Text="The map shows every placement of the game folder's world from above, and flies through it in 3D. The first time, Angel9 reads the world's placement files into an index (about a minute); after that the map opens in about a second. Browsing the files goes on meanwhile." />
+        </StackPanel>
+
+        <!-- Find | the map or 3D view | the inspector with Related under it. The side panels fold away (the toolbar's ends) and keep their widths. -->
+        <Grid x:Name="MapColumns" ColumnDefinitions="260,4,*,4,320" IsVisible="{Binding IsReady}">
+            <!-- Left: find a model, where it is placed, and places to go. -->
+            <DockPanel x:Name="LeftPanel" Grid.Column="0" Margin="10,8,6,8">
+                <TextBox x:Name="MapSearchBox" DockPanel.Dock="Top" Classes="clearButton"
+                         Text="{Binding SearchText}" PlaceholderText="Find a placed model (Ctrl+F)"
+                         ToolTip.Tip="Name words in any order, each part of the name, or a 0x hash. Selecting a model marks all its placements on the map." />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SearchSummary}" FontSize="12" Opacity="0.65" Margin="2,4,0,2"
+                           TextWrapping="Wrap" IsVisible="{Binding SearchSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <Expander DockPanel.Dock="Bottom" x:Name="ViewsExpander" Header="Views and bookmarks" IsExpanded="True"
+                          ToolTip.Tip="Start views (the whole map, the busiest districts) and your bookmarks: each flies the 3D view there"
+                          HorizontalAlignment="Stretch" Margin="0,8,0,0">
+                    <StackPanel Spacing="2">
+                        <ItemsControl x:Name="StartViewList" ItemsSource="{Binding StartViews}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="world:WorldViewpoint">
+                                    <Button Classes="link" Click="OnStartViewClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Padding="4,2" ToolTip.Tip="{Binding Name, StringFormat='Fly there in 3D: {0}'}">
+                                        <TextBlock Classes="target" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,2">
+                            <TextBlock Text="Bookmarks" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" x:Name="AddBookmarkButton" Content="Add" Padding="10,1" Click="OnAddBookmarkClick"
+                                    ToolTip.Tip="Keep the current 3D camera (or, on the 2D map, the place in the middle) to come back to" />
+                        </Grid>
+                        <TextBlock Text="None yet. Add keeps where you are." FontSize="12" Opacity="0.55"
+                                   IsVisible="{Binding !HasBookmarks}" />
+                        <ItemsControl x:Name="BookmarkList" ItemsSource="{Binding Bookmarks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MapBookmarkRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2" Margin="0,1">
+                                        <TextBox Text="{Binding Name}" Padding="4,1" MinHeight="0" LostFocus="OnBookmarkRenamed"
+                                                 ToolTip.Tip="{Binding Where}" />
+                                        <Button Grid.Column="1" Content="Go" Padding="8,1" Click="OnBookmarkGoClick" ToolTip.Tip="Fly there in 3D" />
+                                        <Button Grid.Column="2" Content="✕" Padding="6,1" Click="OnBookmarkRemoveClick" ToolTip.Tip="Remove this bookmark" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Expander>
+
+                <Grid RowDefinitions="*,Auto,*">
+                    <ListBox x:Name="ModelResults" Classes="dense" AutoScrollToSelectedItem="False"
+                             ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedModel}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MapModelRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Name}">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="1" Classes="section" Text="Placements" IsVisible="{Binding HasModelPlacements}" />
+                    <ListBox Grid.Row="2" x:Name="ModelPlacementList" Classes="dense" AutoScrollToSelectedItem="False"
+                             ItemsSource="{Binding ModelPlacements}" SelectedItem="{Binding SelectedPlacementRow}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MapPlacementRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Where}" FontSize="11" Opacity="0.6" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" x:Name="LeftSplitter" ResizeDirection="Columns" DragCompleted="OnSplitterDragCompleted"
+                          ToolTip.Tip="Drag to resize; the width is remembered." />
+
+            <!-- Middle: the map or the 3D view, with one row of controls above and the readout below. -->
+            <DockPanel Grid.Column="2">
+                <!-- One row; when the view is narrow (a large interface size) the items wrap rather than run under the inspector. The right panel's switch stays at the right. -->
+                <Grid x:Name="MapToolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="8,8,8,6">
+                    <WrapPanel ItemSpacing="10" LineSpacing="6">
+                    <ToggleButton x:Name="LeftPanelToggle" Classes="panel" Click="OnLeftPanelToggleClick"
+                                  AutomationProperties.Name="Find and bookmarks panel"
+                                  ToolTip.Tip="Show or hide the panel on the left: find a placed model, start views and bookmarks">
+                        <Path Width="16" Height="14" Stretch="Uniform" StrokeThickness="1.3" Stroke="{DynamicResource TextFillColorSecondaryBrush}"
+                              Data="M1,1 H15 V13 H1 Z M6,1 V13" />
+                    </ToggleButton>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                        <RadioButton x:Name="Map2DButton" Classes="segment" Content="2D map" GroupName="mapMode"
+                                     IsChecked="{Binding !Is3D}" ToolTip.Tip="Every placement from above (Ctrl+2)" />
+                        <RadioButton x:Name="Map3DButton" Classes="segment" Content="3D view" GroupName="mapMode" Margin="10,0,0,0"
+                                     IsChecked="{Binding Is3D}" ToolTip.Tip="Fly through the world: W A S D, Q and E move, drag looks, the wheel sets the speed, Shift is faster (Ctrl+3)" />
+                    </StackPanel>
+
+                    <!-- The mode's main control: how the map is coloured, or the time of day. -->
+                    <Panel Grid.Column="2" VerticalAlignment="Center">
+                        <ComboBox x:Name="MapStyleBox" SelectedIndex="{Binding StyleIndex}" MinWidth="130" IsVisible="{Binding !Is3D}"
+                                  ToolTip.Tip="How placements are coloured">
+                            <ComboBoxItem Content="By LOD level" />
+                            <ComboBoxItem Content="Density" />
+                            <ComboBoxItem Content="Height" />
+                        </ComboBox>
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding Is3D}">
+                            <TextBlock Text="Time" VerticalAlignment="Center" Opacity="0.75" Margin="0,0,6,0" />
+                            <Slider x:Name="TimeOfDaySlider" Width="130" Minimum="0" Maximum="24" Value="{Binding TimeOfDay}"
+                                    SmallChange="0.25" LargeChange="1" TickFrequency="0.25" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                                    ToolTip.Tip="Time of day: where the sun is, the sky and the light. Night shows the moon, stars and lit lamps." />
+                            <TextBlock x:Name="TimeOfDayText" Text="{Binding TimeText}" VerticalAlignment="Center" Width="40" Margin="6,0,0,0" FontSize="12" />
+                        </StackPanel>
+                    </Panel>
+
+                    <!-- Every layer, in one menu so the row never wraps; the button says how many are on. -->
+                    <Button Grid.Column="4" x:Name="LayersButton" Padding="10,3" VerticalAlignment="Center"
+                            AutomationProperties.Name="Layers"
+                            ToolTip.Tip="What the map and the 3D view draw: placements by LOD level, water, map files, collision, navmeshes, road paths">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="Layers" />
+                            <Border CornerRadius="3" Padding="5,0" Background="#334B35E6" VerticalAlignment="Center">
+                                <TextBlock x:Name="LayerCountText" FontSize="11" Text="0" />
+                            </Border>
+                            <Path Width="8" Height="5" Stretch="Uniform" StrokeThickness="1.3" VerticalAlignment="Center"
+                                  Stroke="{DynamicResource TextFillColorSecondaryBrush}" Data="M0,0 L4,4 L8,0" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="250" Margin="2" Spacing="2">
+                                    <StackPanel IsVisible="{Binding !Is3D}" Spacing="2">
+                                        <TextBlock Classes="group" Text="PLACEMENTS" Margin="0,0,0,4" />
+                                        <CheckBox x:Name="DetailedLayerBox" Classes="layer" IsChecked="{Binding ShowDetailed}" ToolTip.Tip="Detailed entities (HD)">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Classes="legend" Fill="#FAC75C" /><TextBlock Text="HD entities" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox Classes="layer" IsChecked="{Binding ShowLod}" ToolTip.Tip="LOD stand-ins">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Classes="legend" Fill="#4DC2B3" /><TextBlock Text="LOD stand-ins" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox Classes="layer" IsChecked="{Binding ShowSlod}" ToolTip.Tip="Far stand-ins (SLOD1 to SLOD4)">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Classes="legend" Fill="#6B8CF2" /><TextBlock Text="SLOD stand-ins" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox Classes="layer" IsChecked="{Binding ShowProps}" ToolTip.Tip="Props of batches (drawn one by one when zoomed in)">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Classes="legend" Fill="#85D66B" /><TextBlock Text="Props" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox Classes="layer" IsChecked="{Binding ShowInteriors}" ToolTip.Tip="Interiors' contents">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Classes="legend" Fill="#E07AEB" /><TextBlock Text="Interiors" /></StackPanel>
+                                        </CheckBox>
+                                        <TextBlock Classes="group" Text="AREAS" />
+                                        <CheckBox x:Name="WaterLayerBox" Classes="layer" IsChecked="{Binding ShowWater}" ToolTip.Tip="The sea and lakes (the game's water quads), under the placements">
+                                            <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="8" Fill="#2F6E9A" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Water" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ReliefLayerBox" Classes="layer" IsChecked="{Binding ShowRelief}" ToolTip.Tip="The land's relief from the game's height map (10 m cells), lit from the north-west, under the placements">
+                                            <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="8" Fill="#5B5A4C" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Relief" /></StackPanel>
+                                        </CheckBox>
+                                        <CheckBox x:Name="MapFilesLayerBox" Classes="layer" IsChecked="{Binding ShowMapFiles}" ToolTip.Tip="Outlines of the map files of detailed entities">
+                                            <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="8" Stroke="#8A6B5B" StrokeThickness="1" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Map files" /></StackPanel>
+                                        </CheckBox>
+                                    </StackPanel>
+                                    <StackPanel IsVisible="{Binding Is3D}" Spacing="2">
+                                        <TextBlock Classes="group" Text="WORLD" Margin="0,0,0,4" />
+                                        <CheckBox x:Name="WorldModelsBox" Classes="layer" IsChecked="{Binding ShowWorldModels}"
+                                                  ToolTip.Tip="The map's own models in 3D; turn off to see collision and navmeshes alone">
+                                            <TextBlock Text="Models" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="ShadowsLayerBox" Classes="layer" IsChecked="{Binding ShowShadows}"
+                                                  ToolTip.Tip="The sun casts shadows: three cascades, sharp close by, out to 600 m">
+                                            <TextBlock Text="Sun shadows" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="LampLightLayerBox" Classes="layer" IsChecked="{Binding ShowLampLight}"
+                                                  ToolTip.Tip="At night, lit lamps (street lamps, porch lights, signs) light the ground and walls around them, in their hours">
+                                            <TextBlock Text="Lamp light" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="BloomLayerBox" Classes="layer" IsChecked="{Binding ShowBloom}"
+                                                  ToolTip.Tip="Bright parts (lamps at night, the sun on water) glow into their surroundings">
+                                            <TextBlock Text="Bloom" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="GameColorsLayerBox" Classes="layer" IsChecked="{Binding ShowGameColors}"
+                                                  ToolTip.Tip="Sky, sunlight and ambient in the colours of the game's timecycle (its Sunny weather): its atmosphere and its tints for each hour. Brightness stays Angel9's">
+                                            <TextBlock Text="Game's sky colours" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="GrassLayerBox" Classes="layer" IsChecked="{Binding ShowGrass}"
+                                                  ToolTip.Tip="Grass, weeds and ground litter within 90 m, thinning out from 45 m; read from the map files as you come near">
+                                            <TextBlock Text="Grass" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="MarkLightsBox" Classes="layer" IsChecked="{Binding MarkLights}"
+                                                  ToolTip.Tip="Marks every lamp and light near the camera with a diamond in its colour, by day too. At night the lights glow by themselves.">
+                                            <TextBlock Text="Mark lights" />
+                                        </CheckBox>
+                                    </StackPanel>
+                                    <!-- Both: collision, navmeshes and paths, drawn over the map or with the world. -->
+                                    <TextBlock Classes="group" Text="COLLISION AND NAVIGATION" />
+                                    <CheckBox x:Name="CollisionLayerBox" Classes="layer" IsChecked="{Binding ShowCollision}"
+                                              ToolTip.Tip="Collision bounds: in 3D within about 200 m of the camera, coloured by surface; on the map their boxes, and close up their polygons from above">
+                                        <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="8" Fill="#E07B53" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Collision" /></StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="NavMeshLayerBox" Classes="layer" IsChecked="{Binding ShowNavMesh}"
+                                              ToolTip.Tip="Navmesh: in 3D within about 450 m of the camera, coloured by polygon kind (water, road, beside roads, steep, open ground); on the map tile outlines, and close up the polygons">
+                                        <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="8" Fill="#72B85C" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Navmesh" /></StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="PathsLayerBox" Classes="layer" IsChecked="{Binding ShowPaths}"
+                                              ToolTip.Tip="Road paths (the path nodes and their links), coloured by road class from fast (red) to slow (green); boat paths blue. In 3D drawn over everything within about 900 m">
+                                        <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="3" Fill="#FFC23D" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="Paths" /></StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <!-- 3D: how fast to fly, how far detail goes, and V-sync. -->
+                    <Button Grid.Column="5" x:Name="ViewOptionsButton" Padding="10,3" VerticalAlignment="Center" IsVisible="{Binding Is3D}"
+                            AutomationProperties.Name="View options"
+                            ToolTip.Tip="Flying speed, how far detailed models are drawn, and V-sync">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="View" />
+                            <Path Width="8" Height="5" Stretch="Uniform" StrokeThickness="1.3" VerticalAlignment="Center"
+                                  Stroke="{DynamicResource TextFillColorSecondaryBrush}" Data="M0,0 L4,4 L8,0" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <Grid Width="280" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8" Margin="2">
+                                    <TextBlock Text="Speed" VerticalAlignment="Center" Opacity="0.75" />
+                                    <Slider Grid.Column="1" x:Name="FlySpeedSlider" Minimum="0" Maximum="3.5" Value="{Binding FlySpeedLog}"
+                                            VerticalAlignment="Center" ToolTip.Tip="Flying speed (the wheel changes it while flying; Shift is four times faster)" />
+                                    <TextBlock Grid.Column="2" Text="{Binding FlySpeed, StringFormat='{}{0:0} m/s'}" VerticalAlignment="Center" Width="62" FontSize="12" />
+                                    <TextBlock Grid.Row="1" Text="Detail" VerticalAlignment="Center" Opacity="0.75" />
+                                    <Slider Grid.Row="1" Grid.Column="1" x:Name="DetailSlider" Minimum="0.5" Maximum="2.5" Value="{Binding DetailBias}" VerticalAlignment="Center"
+                                            ToolTip.Tip="How far detailed models are drawn: 1 is the game's distances" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding DetailBias, StringFormat='{}{0:0.0}×'}" VerticalAlignment="Center" FontSize="12" />
+                                    <CheckBox Grid.Row="2" Grid.ColumnSpan="3" x:Name="VSyncBox" Content="V-sync" IsChecked="{Binding VSync}"
+                                              ToolTip.Tip="Off draws as fast as the GPU can, to measure the frame rate" />
+                                </Grid>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    </WrapPanel>
+                    <ToggleButton Grid.Column="1" x:Name="RightPanelToggle" VerticalAlignment="Top" Classes="panel" Click="OnRightPanelToggleClick"
+                                  AutomationProperties.Name="Inspector panel"
+                                  ToolTip.Tip="Show or hide the panel on the right: what is selected, and what is related to it">
+                        <Path Width="16" Height="14" Stretch="Uniform" StrokeThickness="1.3" Stroke="{DynamicResource TextFillColorSecondaryBrush}"
+                              Data="M1,1 H15 V13 H1 Z M10,1 V13" />
+                    </ToggleButton>
+                </Grid>
+
+                <!-- What the layers draw, and why not when they cannot yet. -->
+                <TextBlock DockPanel.Dock="Bottom" x:Name="LayerStatusText" Text="{Binding LayerStatus}" IsVisible="{Binding AnyLayer}"
+                           FontSize="12" Opacity="0.6" Margin="10,0,10,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LayerStatus}" />
+
+                <Border DockPanel.Dock="Bottom" Padding="10,4">
+                    <Panel>
+                        <TextBlock x:Name="MapPointerText" Text="{Binding PointerText}" IsVisible="{Binding !Is3D}" FontSize="12" Opacity="0.75"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="WorldReadout" Text="{Binding Readout}" IsVisible="{Binding Is3D}" FontSize="12" Opacity="0.75"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Readout}" />
+                    </Panel>
+                </Border>
+
+                <Border CornerRadius="4" ClipToBounds="True" Margin="8,0,8,0">
+                    <Panel x:Name="ViewHost">
+                        <controls:MapCanvas x:Name="Map2D" IsVisible="{Binding !Is3D}"
+                                            Raster="{Binding Raster}"
+                                            MapStyle="{Binding Style}"
+                                            Layers="{Binding Layers}"
+                                            Water="{Binding Water}"
+                                            Relief="{Binding Relief}"
+                                            SelectionOutline="{Binding SelectionOutline}"
+                                            SelectionPoint="{Binding SelectionPoint}"
+                                            Hits="{Binding HitPoints}"
+                                            CameraMarker="{Binding CameraMarker}"
+                                            Overlay="{Binding MapOverlay}"
+                                            ToolTip.Tip="Drag to move, wheel to zoom, click to select, double-click to fly there in 3D. Home shows the whole map." />
+                    </Panel>
+                </Border>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="3" x:Name="RightSplitter" ResizeDirection="Columns" DragCompleted="OnSplitterDragCompleted"
+                          ToolTip.Tip="Drag to resize; the width is remembered." />
+
+            <!-- Right: the selected placement (or what a click on a layer hit), and under it what is related. -->
+            <Grid x:Name="RightPanel" Grid.Column="4" RowDefinitions="*,4,300">
+                <Panel>
+                    <TextBlock Text="Click a placement on the map or in the 3D view to see what it is, where its model and map file are, and its LOD parent and children."
+                               IsVisible="{Binding !HasSelection}" TextWrapping="Wrap" Opacity="0.6" Margin="12,14" />
+                    <ScrollViewer IsVisible="{Binding HasSelection}">
+                        <StackPanel Margin="10,8,12,12">
+                            <TextBlock Text="SELECTED" FontSize="11" FontWeight="SemiBold" Opacity="0.55" />
+                            <SelectableTextBlock x:Name="InspectorTitle" Text="{Binding Info.Title, FallbackValue=''}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Info.Subtitle, FallbackValue=''}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,2,0,8" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button x:Name="OpenModelButton" Content="Open in Model tab" Padding="10,3" Margin="0,0,6,6" Click="OnOpenModelClick"
+                                        IsEnabled="{Binding CanOpenModel}" ToolTip.Tip="Show the model in the Files view's Model tab" />
+                                <Button x:Name="FlyHereButton" Content="Fly here" Padding="10,3" Margin="0,0,6,6" Click="OnFlyHereClick"
+                                        ToolTip.Tip="Show it in the 3D view" />
+                                <Button x:Name="ShowOnMapButton" Content="Show on map" Padding="10,3" Margin="0,0,6,6" Click="OnShowOnMapClick"
+                                        ToolTip.Tip="Show it on the 2D map" />
+                                <Button Content="Map file" Padding="10,3" Margin="0,0,6,6" Click="OnOpenMapFileClick"
+                                        ToolTip.Tip="Show the map file that places it, decoded, in the Files view" />
+                                <Button Content="Copy position" Padding="10,3" Margin="0,0,6,6" Click="OnCopyPositionClick" />
+                            </WrapPanel>
+                            <ItemsControl x:Name="InspectorFacts" ItemsSource="{Binding Info.Facts, FallbackValue={x:Null}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="world:PlacementFact">
+                                        <Grid ColumnDefinitions="92,*" Margin="0,2">
+                                            <TextBlock Text="{Binding Label}" Opacity="0.65" />
+                                            <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Classes="section" Text="LOD parent" IsVisible="{Binding ParentRow, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <Button Classes="link" Click="OnPlacementLinkClick" Tag="{Binding ParentRow}" Padding="4,2"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    IsVisible="{Binding ParentRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel>
+                                    <TextBlock Classes="target" Text="{Binding ParentRow.Label, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ParentRow.Where, FallbackValue=''}" FontSize="11" Opacity="0.6" />
+                                </StackPanel>
+                            </Button>
+
+                            <TextBlock Classes="section" Text="{Binding ChildrenTitle}" IsVisible="{Binding HasChildren}" />
+                            <ItemsControl ItemsSource="{Binding ChildRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MapPlacementRow">
+                                        <Button Classes="link" Click="OnPlacementLinkClick" Tag="{Binding}" Padding="4,2"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <TextBlock Classes="target" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Where}" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <!-- What a click on collision, a navmesh or a path hit. -->
+                    <Border x:Name="PickedPanel" IsVisible="{Binding HasPicked}" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                        <ScrollViewer>
+                            <StackPanel Margin="10,8,12,12">
+                                <TextBlock Text="CLICKED ON A LAYER" FontSize="11" FontWeight="SemiBold" Opacity="0.55" />
+                                <SelectableTextBlock x:Name="PickedTitle" Text="{Binding Picked.Title, FallbackValue=''}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Picked.Subtitle, FallbackValue=''}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,2,0,8" />
+                                <ItemsControl x:Name="PickedFacts" ItemsSource="{Binding Picked.Facts, FallbackValue={x:Null}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="physics:PickedFact">
+                                            <Grid ColumnDefinitions="92,*" Margin="0,2">
+                                                <TextBlock Text="{Binding Label}" Opacity="0.65" />
+                                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Click a placement to see it instead; turn the layers off to click placements under them." FontSize="12" Opacity="0.55"
+                                           TextWrapping="Wrap" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Panel>
+                <GridSplitter Grid.Row="1" x:Name="MapRelatedSplitter" ResizeDirection="Rows" DragCompleted="OnRelatedSplitterDragCompleted"
+                              ToolTip.Tip="Drag to share the height between the inspector and Related; it is remembered." />
+                <!-- What the inspector does not show: the model's textures and its other placements. The window gives it its view model. -->
+                <views:RelatedPanel Grid.Row="2" x:Name="MapRelated" />
+            </Grid>
+        </Grid>
+    </Panel>
+</UserControl>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Angel9.App/Angel9.App.csproj" />
+    <Project Path="src/Angel9.Cli/Angel9.Cli.csproj" />
+    <Project Path="src/Angel9.Core/Angel9.Core.csproj" />
+    <Project Path="src/Angel9.Formats/Angel9.Formats.csproj" />
+    <Project Path="src/Angel9.Render/Angel9.Render.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Angel9.Tests/Angel9.Tests.csproj" />
+  </Folder>
+</Solution>

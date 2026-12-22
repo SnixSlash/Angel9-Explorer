@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             x:Class="Angel9.App.Views.ShortcutsView"
+             FontFeatures="-calt, tnum">
+    <!-- Every shortcut, by where it works; F1, ? or Escape closes it. -->
+    <Border Width="980" MaxHeight="680" CornerRadius="8" BorderThickness="1" Padding="22,16,22,18"
+            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+            BoxShadow="0 10 36 0 #70000000">
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                <TextBlock Text="Keyboard shortcuts" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="CloseShortcutsButton" Content="Close" Padding="12,3" Click="OnCloseClick"
+                        ToolTip.Tip="Escape or F1 closes this too" />
+            </Grid>
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" FontSize="12" Opacity="0.55" TextWrapping="Wrap"
+                       Text="Menus show their keys too. Hold the pointer over a button or a box to see what it does." />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="ShortcutGroups" ItemsSource="{x:Static vm:Shortcuts.All}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ShortcutGroup">
+                            <StackPanel Width="296" Margin="0,0,14,16" Spacing="3">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:Shortcut">
+                                            <Grid ColumnDefinitions="118,*" ColumnSpacing="10" Margin="0,2">
+                                                <Border CornerRadius="3" Padding="5,1" Background="#224B35E6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding Keys}" FontSize="11" TextWrapping="Wrap" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding What}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

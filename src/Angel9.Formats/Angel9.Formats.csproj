@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Decoders for what is inside archives: resources, textures, models, metadata and names. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Angel9.Core\Angel9.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Opus decoding, managed (see THIRD-PARTY-NOTICES.md). -->
+    <PackageReference Include="Concentus" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Angel9.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- BCPack constant tables from bcpack-rs (see THIRD-PARTY-NOTICES.md). -->
+    <EmbeddedResource Include="Textures\BcPack\Data\*.json" LogicalName="Angel9.BcPack.%(Filename).json" />
+  </ItemGroup>
+</Project>

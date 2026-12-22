@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             x:Class="Angel9.App.Views.ScriptView"
+             x:DataType="vm:ScriptPreviewViewModel">
+    <!-- The Script tab: a script-data tree or the object graph, with the selected row's attributes; or what a protected file is. -->
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,4,12,8" ColumnSpacing="10">
+            <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Caption}"
+                       ToolTip.Tip="{Binding Caption}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTree}">
+                <TextBox x:Name="ScriptFilterBox" Width="200" PlaceholderText="Filter: words, -word"
+                         Text="{Binding FilterText}" IsVisible="{Binding !ShowXml}"
+                         AutomationProperties.Name="Filter the rows"
+                         ToolTip.Tip="Keep the rows whose tag or attributes contain every word (and not a -word), with the rows above them." />
+                <ToggleButton x:Name="XmlButton" Content="XML" Padding="12,4" IsChecked="{Binding ShowXml}" IsVisible="{Binding IsData}"
+                              AutomationProperties.Name="Show as XML"
+                              ToolTip.Tip="Show the whole tree as XML text (and back to the tree)." />
+                <Button x:Name="CopyXmlButton" Content="Copy" Padding="12,4" Click="OnCopyXmlClick" IsVisible="{Binding ShowXmlText}"
+                        ToolTip.Tip="Copy the XML shown (Ctrl+C copies the selected line)." />
+                <Button x:Name="ShowOnMapButton" Content="Show on map" Padding="12,4" Click="OnShowOnMapClick"
+                        IsVisible="{Binding IsData}" IsEnabled="{Binding CanShowOnMap}"
+                        ToolTip.Tip="Mark the selected row's position on the 2D map (rows with a position have a pin)." />
+                <Button x:Name="FlyThereButton" Content="Fly there" Padding="12,4" Click="OnFlyThereClick"
+                        IsVisible="{Binding IsData}" IsEnabled="{Binding CanShowOnMap}"
+                        ToolTip.Tip="Look at the selected row's position from above in the 3D view." />
+                <Button x:Name="ExportScriptButton" Content="Export…" Padding="12,4" Click="OnExportClick" IsEnabled="{Binding CanExport}"
+                        ToolTip.Tip="Save the whole tree as XML (the object graph as text)." />
+            </StackPanel>
+        </Grid>
+
+        <!-- Nothing to show, still reading, or a protected file. -->
+        <StackPanel DockPanel.Dock="Top" Margin="16,8,16,8" Spacing="10" IsVisible="{Binding HasMessage}">
+            <SelectableTextBlock x:Name="ScriptMessage" Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
+            <Button x:Name="ShowBytesButton" Content="Show bytes" Padding="14,4" Click="OnShowBytesClick" IsVisible="{Binding IsProtected}"
+                    ToolTip.Tip="Open the file's bytes, as stored, in the Hex tab." />
+        </StackPanel>
+
+        <!-- The tree with the selected row's attributes, or the XML: one or the other fills the rest. -->
+        <Panel>
+        <!-- One line per item, so a long tree shows at once (a text box lays out all of it). -->
+        <ListBox x:Name="ScriptXmlBox" Classes="dense" ItemsSource="{Binding XmlLines}" Margin="8,0,8,8"
+                 IsVisible="{Binding ShowXmlText}" AutomationProperties.Name="Script data as XML"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" KeyDown="OnXmlKeyDown">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid ColumnDefinitions="*,4,360" Margin="8,0,8,8" IsVisible="{Binding ShowRows}">
+            <ListBox x:Name="ScriptRows" Grid.Column="0" Classes="dense" AutoScrollToSelectedItem="True"
+                     ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     DoubleTapped="OnRowDoubleTapped" KeyDown="OnRowsKeyDown"
+                     AutomationProperties.Name="Script rows">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ScriptRowViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="4" ToolTip.Tip="{Binding Detail}">
+                            <Border Width="{Binding Indent}" />
+                            <Button Classes="glyph" Content="{Binding Glyph}" Width="18" Height="18" Padding="0" Background="Transparent" BorderThickness="0"
+                                    IsVisible="{Binding HasChildren}" Click="OnGlyphClick" Focusable="False"
+                                    AutomationProperties.Name="Open or close" />
+                            <Border Width="18" IsVisible="{Binding !HasChildren}" />
+                            <TextBlock Text="📍" FontSize="11" VerticalAlignment="Center" IsVisible="{Binding HasPosition}"
+                                       ToolTip.Tip="Has a position: Show on map or Fly there." />
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Detail}" Opacity="0.65" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="900" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Classes="caption" Text="{Binding FieldsCaption}" TextWrapping="Wrap" Margin="4,0,4,6" />
+                <ListBox x:Name="ScriptFields" Classes="dense" ItemsSource="{Binding Fields}" AutomationProperties.Name="Attributes of the selected row">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ScriptFieldRow">
+                            <Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Key}">
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" Opacity="0.7" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Kind}" FontSize="11" Opacity="0.5" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="{Binding OpenLabel}" Padding="8,2" FontSize="12" IsVisible="{Binding CanOpen}"
+                                        Click="OnFieldOpenClick" ToolTip.Tip="Go there (Back returns here)." />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+        </Panel>
+    </DockPanel>
+</UserControl>

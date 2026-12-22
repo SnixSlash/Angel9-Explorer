@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Angel9.App.ViewModels"
+        x:Class="Angel9.App.Views.ExportAreaWindow"
+        x:DataType="vm:ExportAreaViewModel"
+        Title="Export a map area – Angel9"
+        Icon="/Assets/angel9.ico"
+        Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20,16" Spacing="12">
+        <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                   Text="Every model placed in the area, each once, and a placements.csv listing where each placement stands (game space: metres, Z up). It runs as a job in the background and carries on if Angel9 closes." />
+        <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+            <TextBlock Text="From (x, y)" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="X0Box" Text="{Binding X0}" AutomationProperties.Name="West edge, x" />
+            <TextBox Grid.Column="2" x:Name="Y0Box" Text="{Binding Y0}" AutomationProperties.Name="South edge, y" />
+            <TextBlock Grid.Row="1" Text="To (x, y)" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="X1Box" Text="{Binding X1}" AutomationProperties.Name="East edge, x" />
+            <TextBox Grid.Row="1" Grid.Column="2" x:Name="Y1Box" Text="{Binding Y1}" AutomationProperties.Name="North edge, y" />
+        </Grid>
+        <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Button x:Name="UseShownButton" Content="What the map shows" Padding="12,3" Click="OnUseShownClick"
+                    ToolTip.Tip="The area in sight on the 2D map when this window opened" />
+            <Button x:Name="UseSelectionButton" Content="Around the selection" Padding="12,3" Click="OnUseSelectionClick" IsEnabled="{Binding HasSelection}"
+                    ToolTip.Tip="A square around the placement selected on the map" />
+            <TextBox Width="70" Text="{Binding Radius}" IsEnabled="{Binding HasSelection}" AutomationProperties.Name="Metres around the selection" />
+            <TextBlock Text="m" VerticalAlignment="Center" Opacity="0.7" />
+        </WrapPanel>
+        <CheckBox x:Name="DetailedBox" Content="Only the most detailed placements (not the far LOD stand-ins)" IsChecked="{Binding DetailedOnly}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <TextBlock Text="Models as" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" x:Name="FormatBox" SelectedIndex="{Binding Format}" MinWidth="240" AutomationProperties.Name="Model format">
+                <ComboBoxItem Content="GLB (glTF, textures inside)" />
+                <ComboBoxItem Content="FBX (binary 7.4, textures inside)" />
+                <ComboBoxItem Content="OBJ (with MTL and PNG)" />
+            </ComboBox>
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <TextBlock Text="Into" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="OutputBox" Text="{Binding Output}" PlaceholderText="A folder" AutomationProperties.Name="Output folder" />
+            <Button Grid.Column="2" Content="Browse…" Padding="12,3" Click="OnBrowseClick" />
+        </Grid>
+        <TextBlock x:Name="AreaSummary" Text="{Binding Summary}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="QueueButton" Classes="accent" Content="Queue the export" Padding="16,4" Click="OnQueueClick" IsEnabled="{Binding CanQueue}" />
+            <Button Content="Cancel" Padding="16,4" Click="OnCancelClick" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

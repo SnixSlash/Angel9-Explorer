@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- xUnit1051 wants every cancellable call to take the test's token. These tests run in milliseconds. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Angel9.Core\Angel9.Core.csproj" />
+    <ProjectReference Include="..\..\src\Angel9.Formats\Angel9.Formats.csproj" />
+    <ProjectReference Include="..\..\src\Angel9.Render\Angel9.Render.csproj" />
+    <!-- For the view models and layout helpers, which need no running UI. -->
+    <ProjectReference Include="..\..\src\Angel9.App\Angel9.App.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Synthetic BCPack test vectors from bcpack-rs (see THIRD-PARTY-NOTICES.md). -->
+    <None Include="BcPackVectors\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

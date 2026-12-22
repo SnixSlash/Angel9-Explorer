@@ -1,0 +1,36 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Angel9.App.App"
+             Name="Angel9"
+             RequestedThemeVariant="Default">
+    <!-- "Default" follows the system light/dark setting. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- The logo's two parts: the winged 9 stays brand blue-violet (brighter on dark, as in the dark banner); the word is blue-violet on light, near white on dark. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BrandMarkBrush" Color="#4B35E6" />
+                    <SolidColorBrush x:Key="BrandWordmarkBrush" Color="#4B35E6" />
+                    <!-- Rows that jump to a model or a texture. -->
+                    <SolidColorBrush x:Key="LinkBrush" Color="#4B38C9" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BrandMarkBrush" Color="#4E3AF8" />
+                    <SolidColorBrush x:Key="BrandWordmarkBrush" Color="#FBFBFC" />
+                    <SolidColorBrush x:Key="LinkBrush" Color="#B3A8FF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme>
+            <!-- The brand blue-violet (sampled from the logo) as accent: selection, focus, progress and the main buttons. -->
+            <Fluent2Theme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#4B35E6" />
+                <ColorPaletteResources x:Key="Dark" Accent="#4B35E6" />
+            </Fluent2Theme.Palettes>
+        </Fluent2Theme>
+    </Application.Styles>
+</Application>

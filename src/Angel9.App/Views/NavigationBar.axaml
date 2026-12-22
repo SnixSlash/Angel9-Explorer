@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             xmlns:views="using:Angel9.App.Views"
+             x:Class="Angel9.App.Views.NavigationBar"
+             x:DataType="vm:MainViewModel">
+    <!-- Back, Forward, the search box that opens the palette, and the Related panel's switch. -->
+    <!-- The search box shrinks (down to 120) before anything else does, when the window or a large interface size leaves little width. -->
+    <Grid ColumnSpacing="4" VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MinWidth="120" MaxWidth="300" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Button Grid.Column="1" x:Name="BackButton" Padding="10,3" MinWidth="34" FontSize="15"
+                Command="{Binding Navigator.BackCommand}" HotKey="Alt+Left"
+                AutomationProperties.Name="Back"
+                ToolTip.Tip="{Binding Navigator.BackTip}">
+            <TextBlock Text="←" />
+        </Button>
+        <Button Grid.Column="2" x:Name="ForwardButton" Padding="10,3" MinWidth="34" FontSize="15"
+                Command="{Binding Navigator.ForwardCommand}" HotKey="Alt+Right"
+                AutomationProperties.Name="Forward"
+                ToolTip.Tip="{Binding Navigator.ForwardTip}">
+            <TextBlock Text="→" />
+        </Button>
+        <Button Grid.Column="3" x:Name="SearchButton" Padding="10,3" MinWidth="120" MaxWidth="300" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                Click="OnSearchClick" HotKey="Ctrl+K"
+                AutomationProperties.Name="Search everything"
+                ToolTip.Tip="Search everything in the open game: models, textures, clips, placed models and map files, strings, files and hashes; or type x, y to go there on the map (Ctrl+K).">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" StrokeThickness="1.6"
+                      Stroke="{DynamicResource TextFillColorSecondaryBrush}"
+                      Data="M6.5,1.5 A5,5 0 1 0 6.51,1.5 Z M10.2,10.2 L14.5,14.5" />
+                <TextBlock Grid.Column="1" Text="Search everything…" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Border Grid.Column="2" CornerRadius="3" Padding="5,0" Background="#224B35E6" VerticalAlignment="Center">
+                    <TextBlock Text="Ctrl+K" FontSize="11" Opacity="0.75" />
+                </Border>
+            </Grid>
+        </Button>
+        <ToggleButton Grid.Column="4" x:Name="RelatedButton" Content="Related" Padding="12,3"
+                      IsChecked="{Binding ShowRelated}"
+                      ToolTip.Tip="Shows what is related to what you are looking at: a texture's models; a model's textures, placements and clips; a map file's entities; a placement's LOD parent and children." />
+
+        <!-- A window of its own, so it shows over the map's 3D view too. -->
+        <Popup x:Name="PalettePopup" PlacementTarget="{Binding #SearchButton}" Placement="Bottom" VerticalOffset="6"
+               IsLightDismissEnabled="True" OverlayDismissEventPassThrough="False"
+               IsOpen="{Binding Palette.IsOpen, Mode=TwoWay}">
+            <views:SearchPalette x:Name="Palette" DataContext="{Binding Palette}" />
+        </Popup>
+    </Grid>
+</UserControl>

@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             xmlns:controls="using:Angel9.App.Controls"
+             xmlns:media="using:Angel9.Formats.Media"
+             x:Class="Angel9.App.Views.MediaView"
+             x:DataType="vm:MediaPreviewViewModel">
+    <!-- The Media tab: an audio container's streams with a player, or a video's header. -->
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,4,12,8" ColumnSpacing="10">
+            <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="{Binding Caption}" IsVisible="{Binding !ShowRadio}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="{Binding NowPlaying}"
+                       IsVisible="{Binding ShowRadio}" />
+            <ToggleButton x:Name="RadioButton" Grid.Column="1" Content="Radio" Padding="14,4"
+                          IsChecked="{Binding ShowRadio}" IsVisible="{Binding HasRadio}"
+                          ToolTip.Tip="Browse the game's radio stations and play their songs one after another." />
+        </Grid>
+
+        <!-- The player: play and stop, time, the waveform (click to seek), level and volume, export. -->
+        <Grid x:Name="Transport" DockPanel.Dock="Top" Margin="12,0,12,6" ColumnSpacing="8"
+              ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto"
+              IsVisible="{Binding ShowTransport}">
+            <Button x:Name="PlayButton" Grid.Column="0" Width="40" Height="32" Padding="0"
+                    Click="OnPlayClick" IsEnabled="{Binding CanPlay}"
+                    AutomationProperties.Name="{Binding IsPlaying, Converter={x:Static vm:MediaConverters.PlayPauseName}}"
+                    ToolTip.Tip="{Binding PlayTip}">
+                <Panel>
+                    <Path Width="12" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                          Data="M0,0 L12,7 L0,14 Z" IsVisible="{Binding !IsPlaying}" />
+                    <Path Width="12" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                          Data="M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z" IsVisible="{Binding IsPlaying}" />
+                </Panel>
+            </Button>
+            <Button x:Name="StopButton" Grid.Column="1" Width="36" Height="32" Padding="0"
+                    Click="OnStopClick" IsEnabled="{Binding CanPlay}"
+                    AutomationProperties.Name="Stop" ToolTip.Tip="Stop and go back to the start.">
+                <Path Width="11" Height="11" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M0,0 H11 V11 H0 Z" />
+            </Button>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="FrameBackButton" Width="30" Height="32" Padding="0" Content="◀|" FontSize="11"
+                        Click="OnFrameBackClick" IsVisible="{Binding IsVideo}"
+                        AutomationProperties.Name="Previous frame" ToolTip.Tip="Back one frame (comma)." />
+                <Button x:Name="FrameNextButton" Width="30" Height="32" Padding="0" Content="|▶" FontSize="11"
+                        Click="OnFrameNextClick" IsVisible="{Binding IsVideo}"
+                        AutomationProperties.Name="Next frame" ToolTip.Tip="On one frame (full stop)." />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TimeText" MinWidth="104" TextAlignment="Center"
+                               FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12" Text="{Binding PositionText}" />
+                    <TextBlock x:Name="FrameTextBlock" TextAlignment="Center" FontSize="11" Opacity="0.65"
+                               Text="{Binding FrameText}" IsVisible="{Binding IsVideo}" />
+                </StackPanel>
+            </StackPanel>
+            <controls:WaveformView x:Name="Waveform" Grid.Column="3" Height="48" MinWidth="120"
+                                   Peaks="{Binding Peaks}" Position="{Binding Position}" Duration="{Binding Duration}"
+                                   Progress="{Binding PeaksProgress}" SeekRequested="OnWaveformSeek"
+                                   AutomationProperties.Name="Waveform"
+                                   ToolTip.Tip="The selected stream's waveform. Click or drag to move there." />
+            <!-- Level: left and right, peak of what is heard now. -->
+            <controls:LevelMeter x:Name="Meter" Grid.Column="4" Width="14" Height="40" VerticalAlignment="Center"
+                                 Left="{Binding LevelLeft}" Right="{Binding LevelRight}"
+                                 ToolTip.Tip="Level of what is playing, left and right (48 dB scale)." />
+            <Slider x:Name="VolumeSlider" Grid.Column="5" Width="90" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                    Value="{Binding Volume}" AutomationProperties.Name="Volume" ToolTip.Tip="Volume" />
+            <Button x:Name="ExportButton" Grid.Column="6" Content="Export…" Padding="12,4" VerticalAlignment="Center"
+                    IsEnabled="{Binding CanExport}"
+                    ToolTip.Tip="Write the selected stream out: as WAV (decoded), as Ogg Opus (the packets as stored), or XMA2 as stored.">
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem x:Name="ExportWavItem" Header="WAV (decoded, 16-bit)…" Click="OnExportWavClick" IsEnabled="{Binding CanExportWav}" />
+                        <MenuItem x:Name="ExportOggItem" Header="Ogg Opus (as stored)…" Click="OnExportOggClick" IsEnabled="{Binding CanExportOgg}" />
+                        <MenuItem x:Name="ExportXmaItem" Header="XMA2 (as stored)…" Click="OnExportXmaClick" IsEnabled="{Binding CanExportXma}" />
+                        <MenuItem x:Name="ExportFrameItem" Header="Frame shown, as PNG…" Click="OnExportFrameClick" IsEnabled="{Binding IsVideo}" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+        <TextBlock DockPanel.Dock="Top" Margin="12,0,12,6" Foreground="#C0392B" TextWrapping="Wrap"
+                   Text="{Binding PlaybackMessage}" IsVisible="{Binding PlaybackMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <Panel>
+            <!-- The radio: stations, and the chosen station's tracks. -->
+            <Grid x:Name="RadioPanel" ColumnDefinitions="220,*" ColumnSpacing="8" Margin="12,0,12,8" IsVisible="{Binding ShowRadio}">
+                <ListBox x:Name="StationList" Classes="dense" ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}"
+                         AutomationProperties.Name="Stations">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="media:RadioStation">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding Tracks.Count}" Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <DockPanel Grid.Column="1">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                        <Button x:Name="PreviousTrackButton" Content="Previous" Padding="10,3" Click="OnPreviousTrackClick" ToolTip.Tip="Play the track before." />
+                        <Button x:Name="NextTrackButton" Content="Next" Padding="10,3" Click="OnNextTrackClick" ToolTip.Tip="Play the next track." />
+                        <CheckBox x:Name="MusicOnlyBox" Content="Songs only" IsChecked="{Binding MusicOnly}" Margin="8,0,0,0"
+                                  ToolTip.Tip="Untick to list adverts, idents, DJ lines and talk too." />
+                    </StackPanel>
+                    <ListBox x:Name="TrackList" Classes="dense" ItemsSource="{Binding StationTracks}" SelectedItem="{Binding SelectedTrack}"
+                             DoubleTapped="OnTrackDoubleTapped" AutomationProperties.Name="Tracks">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RadioTrackRowViewModel">
+                                <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding MixTip}">
+                                    <TextBlock Text="▶" FontSize="10" VerticalAlignment="Center" IsVisible="{Binding IsPlaying}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Category}" Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Grid>
+            <!-- An audio container's streams; a multi-channel sound's channels follow it, indented. -->
+            <DockPanel IsVisible="{Binding ShowStreams}">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,170,70,64,74" Margin="24,0,12,2">
+                    <TextBlock Text="Stream" Opacity="0.65" FontSize="12" />
+                    <TextBlock Grid.Column="1" Text="Codec" Opacity="0.65" FontSize="12" />
+                    <TextBlock Grid.Column="2" Text="Rate" Opacity="0.65" FontSize="12" TextAlignment="Right" />
+                    <TextBlock Grid.Column="3" Text="Channels" Opacity="0.65" FontSize="12" TextAlignment="Right" />
+                    <TextBlock Grid.Column="4" Text="Length" Opacity="0.65" FontSize="12" TextAlignment="Right" />
+                </Grid>
+                <ListBox x:Name="StreamList" Classes="dense"
+                         ItemsSource="{Binding Streams}" SelectedItem="{Binding SelectedStream}"
+                         DoubleTapped="OnStreamDoubleTapped"
+                         AutomationProperties.Name="Streams">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AudioStreamRowViewModel">
+                            <Grid ColumnDefinitions="*,170,70,64,74" ToolTip.Tip="{Binding Unsupported}">
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="{Binding IsChannel, Converter={x:Static vm:MediaConverters.ChannelIndent}}">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detail}" Opacity="0.6" TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Codec}" TextTrimming="CharacterEllipsis" Opacity="{Binding CanPlay, Converter={x:Static vm:MediaConverters.DimUnless}}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Rate}" TextAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="{Binding Channels}" TextAlignment="Right" />
+                                <TextBlock Grid.Column="4" Text="{Binding Duration}" TextAlignment="Right" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <!-- A video: its frames, with its header beside them. -->
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ShowRadio}">
+                <controls:VideoView x:Name="Video" Margin="12,0,0,12" IsVisible="{Binding IsVideo}"
+                                    AutomationProperties.Name="Video" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Details}" Margin="12,0,12,12" Width="260"
+                              HorizontalAlignment="Left">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PropertyRow">
+                            <Grid ColumnDefinitions="90,*" Margin="0,3">
+                                <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.65" />
+                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Panel>
+    </DockPanel>
+</UserControl>

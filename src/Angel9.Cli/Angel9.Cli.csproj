@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>angel9</AssemblyName>
+    <AssemblyTitle>Angel9 command line</AssemblyTitle>
+    <ApplicationIcon>..\Angel9.App\Assets\angel9.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Angel9.Core\Angel9.Core.csproj" />
+    <ProjectReference Include="..\Angel9.Formats\Angel9.Formats.csproj" />
+  </ItemGroup>
+</Project>

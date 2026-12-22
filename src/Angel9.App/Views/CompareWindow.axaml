@@ -1,0 +1,110 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Angel9.App.ViewModels"
+        x:Class="Angel9.App.Views.CompareWindow"
+        x:DataType="vm:CompareViewModel"
+        Title="Compare game versions – Angel9"
+        Icon="/Assets/angel9.ico"
+        FontFeatures="-calt, tnum"
+        Width="1080" Height="720" MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="ListBox.dense ListBoxItem">
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="TextBlock.mark">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="16,12,16,12">
+        <!-- The two versions and how to compare them. -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+            <TextBlock Text="Old version" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="OldPathBox" Text="{Binding OldPath}" PlaceholderText="A game folder, or a snapshot saved before an update"
+                     AutomationProperties.Name="Old version" />
+            <Button Grid.Column="2" Content="Folder…" Click="OnOldFolderClick" Padding="12,3" ToolTip.Tip="An older game folder" />
+            <Button Grid.Column="3" Content="Snapshot…" Click="OnOldSnapshotClick" Padding="12,3" ToolTip.Tip="A snapshot (.a9snap) saved earlier" />
+            <TextBlock Grid.Row="1" Text="New version" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="NewPathBox" Text="{Binding NewPath}" PlaceholderText="A game folder, or a snapshot"
+                     AutomationProperties.Name="New version" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Folder…" Click="OnNewFolderClick" Padding="12,3" />
+            <Button Grid.Row="1" Grid.Column="3" Content="Snapshot…" Click="OnNewSnapshotClick" Padding="12,3" />
+        </Grid>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,10,0,0" ItemSpacing="16" LineSpacing="6">
+            <CheckBox x:Name="TrustDatesBox" Content="Files of the same size and date are the same (much faster)" IsChecked="{Binding TrustDates}"
+                      ToolTip.Tip="Archives an update did not touch keep their size and date. Untick to read and fingerprint every file." />
+            <CheckBox x:Name="DeepBox" Content="Deep: hash stored audio and video in full" IsChecked="{Binding Deep}"
+                      ToolTip.Tip="Compressed entries are always checked in full through their zlib checksums. Stored data (audio, video) and pool chunks are otherwise checked by their size and first and last 4 KB." />
+        </WrapPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8" Margin="0,10,0,0">
+            <Button x:Name="CompareButton" Classes="accent" Content="Compare" Padding="18,4" Click="OnCompareClick" IsEnabled="{Binding !IsBusy}" />
+            <Button Grid.Column="1" x:Name="StopButton" Content="Stop" Padding="14,4" Click="OnStopClick" IsVisible="{Binding IsBusy}" />
+            <Button Grid.Column="2" x:Name="SnapshotButton" Content="Save a snapshot of the new version…" Padding="14,4" Click="OnSaveSnapshotClick" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Saves what the new version's game folder holds to one file, to compare with after the game updates" />
+            <ProgressBar Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" Margin="8,0" />
+            <Button Grid.Column="4" x:Name="ReportButton" Content="Save report…" Padding="14,4" Click="OnSaveReportClick" IsEnabled="{Binding HasResult}"
+                    ToolTip.Tip="Every difference as CSV: file, entry, type, offsets and sizes" />
+        </Grid>
+        <TextBlock DockPanel.Dock="Top" x:Name="StatusText" Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.7" Margin="0,8,0,0" FontSize="12" />
+        <TextBlock DockPanel.Dock="Top" x:Name="SummaryText" Text="{Binding Summary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,6"
+                   IsVisible="{Binding HasResult}" />
+
+        <!-- Files on the left, the selected file's entries on the right. -->
+        <Grid ColumnDefinitions="2*,4,3*" IsVisible="{Binding HasResult}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,0,6,6">
+                    <ComboBox x:Name="ShowBox" SelectedIndex="{Binding Show}" MinWidth="150" AutomationProperties.Name="Which files">
+                        <ComboBoxItem Content="Every difference" />
+                        <ComboBoxItem Content="Changed" />
+                        <ComboBoxItem Content="Added" />
+                        <ComboBoxItem Content="Removed" />
+                        <ComboBoxItem Content="Every file" />
+                    </ComboBox>
+                    <TextBox Grid.Column="1" Text="{Binding Filter}" PlaceholderText="Filter by path" Classes="clearButton" />
+                </Grid>
+                <ListBox x:Name="FileList" Classes="dense" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" Margin="0,0,6,0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CompareFileRow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" AutomationProperties.Name="{Binding AccessibleName}">
+                                <TextBlock Classes="mark" Text="{Binding Mark}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock Text="{Binding StatusText}" FontSize="11" Opacity="0.65" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Sizes}" FontSize="12" Opacity="0.65" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <DockPanel Grid.Column="2" Margin="6,0,0,0">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                    <TextBlock x:Name="EntriesCaption" Text="{Binding EntriesCaption}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="ShowEntryButton" Content="Show in Files" Padding="12,3" Click="OnShowEntryClick" IsEnabled="{Binding CanShowEntry}"
+                            ToolTip.Tip="Opens the entry in the main window (for an entry of the game folder Angel9 has open)" />
+                </Grid>
+                <ListBox x:Name="EntryList" Classes="dense" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" DoubleTapped="OnEntryDoubleTapped">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CompareEntryRow">
+                            <Grid ColumnDefinitions="Auto,*,150,140" ColumnSpacing="6" AutomationProperties.Name="{Binding AccessibleName}">
+                                <TextBlock Classes="mark" Text="{Binding Mark}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                    <TextBlock Text="{Binding Where}" FontSize="11" Opacity="0.55" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Type}" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="3" Text="{Binding Sizes}" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextAlignment="Right" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             x:Class="Angel9.App.Views.PartsPanel"
+             x:DataType="vm:ModelPreviewViewModel">
+    <!-- The Model tab's Parts tab: a character put together from its wardrobe, or a vehicle with its wheels and doors. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="4,0,8,8" Spacing="6">
+            <TextBlock x:Name="PartsCaptionText" Classes="caption" TextWrapping="Wrap" Margin="2,0,2,2" Text="{Binding PartsCaption}" />
+
+            <!-- The character put together: its look, detail and each slot. -->
+            <StackPanel Spacing="6" IsVisible="{Binding ShowingCharacter}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
+                    <TextBlock Text="Look" VerticalAlignment="Center" />
+                    <ComboBox x:Name="LookBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Looks}" SelectedItem="{Binding SelectedLook}"
+                              ToolTip.Tip="The wardrobe's whole looks: what the character wears together, the fullest first." />
+                    <TextBlock Grid.Row="1" Text="Detail" VerticalAlignment="Center" />
+                    <ComboBox x:Name="PartDetailBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Static vm:ModelPreviewViewModel.PartDetails}" SelectedItem="{Binding SelectedDetail}"
+                              ToolTip.Tip="Each part comes in three versions: High has the most vertices, Low the fewest." />
+                </Grid>
+                <Button x:Name="ShowPartOnlyButton" Content="Show the part alone" Padding="10,2" Command="{Binding ShowPartOnlyCommand}"
+                        ToolTip.Tip="Back to the model selected in the entry list, on its own." />
+                <TextBlock Text="Parts" FontWeight="SemiBold" Margin="0,4,0,0" />
+                <ItemsControl x:Name="SlotList" ItemsSource="{Binding Slots}" IsVisible="{Binding SlotsReady}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SlotRowViewModel">
+                            <Border Padding="0,3" BorderThickness="0,0,0,1" BorderBrush="#22808080">
+                                <StackPanel Spacing="2">
+                                    <CheckBox IsChecked="{Binding IsShown}" Padding="4,0" MinHeight="0">
+                                        <TextBlock Text="{Binding Category}" FontWeight="SemiBold" FontSize="12" />
+                                    </CheckBox>
+                                    <ComboBox HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"
+                                              IsEnabled="{Binding HasChoices}" ToolTip.Tip="{Binding SelectedOption}" />
+                                    <ComboBox HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding Variants}" SelectedItem="{Binding SelectedVariant}"
+                                              IsVisible="{Binding HasVariants}" ToolTip.Tip="How it is worn: its variants (tucked or not, sleeves rolled or not, left or right)." />
+                                    <TextBlock Text="{Binding Note}" FontSize="11" Opacity="0.65" TextWrapping="Wrap"
+                                               IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Characters that wear the part shown. -->
+            <StackPanel Spacing="4" IsVisible="{Binding HasWearers}">
+                <TextBlock Text="Characters that wear the part" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <TextBox x:Name="WearerFilterBox" Classes="clearButton" PlaceholderText="Filter characters (cs_ dog -man)" Text="{Binding WearerFilter}" />
+                <ListBox x:Name="WearerList" Classes="dense" MaxHeight="190" AutoScrollToSelectedItem="True"
+                         ItemsSource="{Binding VisibleWearers}" SelectedItem="{Binding SelectedWearer}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WearerRow">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding}">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding Kind}" Opacity="0.6" FontSize="12" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <!-- A vehicle: its detail, wheels and what opens. -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsVehicle}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                    <TextBlock Text="Detail" VerticalAlignment="Center" />
+                    <ComboBox x:Name="VehicleDetailBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Static vm:ModelPreviewViewModel.PartDetails}" SelectedItem="{Binding SelectedVehicleDetail}"
+                              ToolTip.Tip="High is the vehicle's _hi fragment, Medium its _mid, Low the one without a suffix." />
+                    <TextBlock Grid.Row="1" Text="Rim" VerticalAlignment="Center" />
+                    <ComboBox x:Name="RimBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Rims}" SelectedItem="{Binding SelectedRim}"
+                              IsEnabled="{Binding ShowWheels}" />
+                    <TextBlock Grid.Row="2" Text="Tyre" VerticalAlignment="Center" />
+                    <ComboBox x:Name="TyreBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Tyres}" SelectedItem="{Binding SelectedTyre}"
+                              IsEnabled="{Binding ShowWheels}" />
+                </Grid>
+                <CheckBox x:Name="ShowWheelsBox" Content="Wheels" IsChecked="{Binding ShowWheels}" />
+                <TextBlock Text="Open doors, bonnet and boot" FontWeight="SemiBold" Margin="0,4,0,0" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Slider x:Name="DoorSlider" Minimum="0" Maximum="100" Value="{Binding DoorOpening}" VerticalAlignment="Center"
+                            ToolTip.Tip="Turns each door, the bonnet and the boot about its hinge bone." />
+                    <TextBlock Grid.Column="1" Text="{Binding DoorOpening, StringFormat='{}{0:0} %'}" VerticalAlignment="Center" MinWidth="40" TextAlignment="Right" />
+                </Grid>
+                <TextBlock x:Name="VehicleCaptionText" Classes="caption" TextWrapping="Wrap" Text="{Binding VehicleCaption}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

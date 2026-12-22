@@ -1,0 +1,196 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             xmlns:controls="using:Angel9.App.Controls"
+             x:Class="Angel9.App.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="Button.wayIn">
+            <Setter Property="Width" Value="206" />
+            <Setter Property="Height" Value="76" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.link TextBlock.target">
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+        </Style>
+        <Style Selector="Button.link:pointerover TextBlock.target">
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <Style Selector="TextBlock.mark">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="TextBlock.mark.done">
+            <Setter Property="Foreground" Value="#FF5CC27A" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.mark.running">
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.mark.failed">
+            <Setter Property="Foreground" Value="#FFE0605A" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,20,28,28" MaxWidth="1240" HorizontalAlignment="Stretch" Spacing="20">
+            <!-- What is open. -->
+            <StackPanel Spacing="2">
+                <TextBlock Classes="heading" Text="OVERVIEW" Margin="0" />
+                <SelectableTextBlock x:Name="HomeTitle" Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Subtitle}" Opacity="0.55" FontSize="12" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
+                <TextBlock x:Name="HomeTotals" Text="{Binding Totals}" Opacity="0.85" Margin="0,6,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- The big ways in. -->
+            <StackPanel>
+                <TextBlock Classes="heading" Text="WAYS IN" />
+                <ItemsControl x:Name="HomeTiles" ItemsSource="{Binding Tiles}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HomeTile">
+                            <Button Classes="wayIn" Click="OnTileClick" IsEnabled="{Binding IsEnabled}"
+                                    AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Detail}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Path Width="22" Height="22" Stretch="Uniform" StrokeThickness="1.4" VerticalAlignment="Center"
+                                          StrokeJoin="Round" StrokeLineCap="Round"
+                                          Stroke="{DynamicResource LinkBrush}"
+                                          Data="{Binding Icon, Converter={x:Static controls:HomeIcons.Instance}}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Two columns; one under the other when the window (or a large interface size) leaves too little width. -->
+            <Grid x:Name="HomeColumns" ColumnDefinitions="*,28,370" RowDefinitions="Auto,Auto">
+                <!-- What the game holds, by kind, and where. -->
+                <StackPanel>
+                    <TextBlock Classes="heading" Text="WHAT IS IN IT" />
+                    <ItemsControl x:Name="HomeKinds" ItemsSource="{Binding Kinds}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HomeKindRow">
+                                <Grid ColumnDefinitions="Auto,140,104,*" Margin="0,0,0,12">
+                                    <Ellipse Width="9" Height="9" Fill="{Binding Brush}" Margin="0,6,10,0" VerticalAlignment="Top" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Count}" TextAlignment="Right" Margin="0,0,18,0" />
+                                    <StackPanel Grid.Column="3" Spacing="2">
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Places}" IsVisible="{Binding HasPlaces}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:HomeLink">
+                                                    <Button Classes="link" Click="OnLinkClick" Padding="0,1" Margin="0,0,14,0"
+                                                            AutomationProperties.Name="{Binding Title}" ToolTip.Tip="Show them">
+                                                        <TextBlock FontSize="12">
+                                                            <Run Text="{Binding Title}" Foreground="{DynamicResource LinkBrush}" />
+                                                            <Run Text=" " /><Run Text="{Binding Detail}" Foreground="Gray" />
+                                                        </TextBlock>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Counts fill in as the archives open and the background passes finish." FontSize="12" Opacity="0.5" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel x:Name="HomeSide" Grid.Column="2" Spacing="22">
+                    <!-- What runs in the background, how far, and about how long is left. -->
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="BACKGROUND WORK" />
+                        <ItemsControl x:Name="HomeWork" ItemsSource="{Binding Work}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomeWorkRow">
+                                    <Grid ColumnDefinitions="18,*,Auto" Margin="0,0,0,10" ToolTip.Tip="{Binding AccessibleName}">
+                                        <TextBlock Classes="mark" Classes.done="{Binding IsDone}" Classes.running="{Binding IsRunning}" Classes.failed="{Binding IsFailed}"
+                                                   Text="{Binding Mark}" />
+                                        <StackPanel Grid.Column="1" Spacing="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Status}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+                                            <ProgressBar IsVisible="{Binding IsRunning}" Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="OnWorkClick"
+                                                Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Top" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Places gone to before: search results, related links, used-by jumps. -->
+                    <StackPanel>
+                        <TextBlock Classes="heading" Text="RECENT PLACES" />
+                        <TextBlock Text="Places you go to (from search, Related or a texture's models) are listed here." FontSize="12" Opacity="0.55"
+                                   TextWrapping="Wrap" IsVisible="{Binding !HasRecent}" />
+                        <ItemsControl x:Name="HomeRecent" ItemsSource="{Binding Recent}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomeLink">
+                                    <Button Classes="link" Click="OnLinkClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0,3"
+                                            AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Detail}">
+                                        <StackPanel Spacing="0">
+                                            <TextBlock Classes="target" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding HasOpenedBefore}">
+                        <TextBlock Classes="heading" Text="OPENED BEFORE" />
+                        <ItemsControl ItemsSource="{Binding OpenedBefore}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomeLink">
+                                    <Button Classes="link" Click="OnLinkClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0,2"
+                                            AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Detail}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                            <TextBlock Classes="target" Text="{Binding Title}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Opacity="0.5" VerticalAlignment="Center"
+                                                       TextTrimming="PrefixCharacterEllipsis" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,1086 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Angel9.App.ViewModels"
+        xmlns:controls="using:Angel9.App.Controls"
+        xmlns:archives="using:Angel9.Core.Archives"
+        xmlns:views="using:Angel9.App.Views"
+        xmlns:physics="using:Angel9.Formats.Physics"
+        x:Class="Angel9.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding WindowTitle}"
+        Icon="/Assets/angel9.ico"
+        FontFeatures="-calt, tnum"
+        Width="1360" Height="860"
+        MinWidth="860" MinHeight="520"
+        DragDrop.AllowDrop="True">
+    <!-- -calt keeps "0x" from being drawn as a multiplication sign; tnum lines up digits in columns. -->
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <Window.Styles>
+        <Style Selector="ListBox.dense ListBoxItem">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.columnHeader">
+            <Setter Property="Opacity" Value="0.65" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.columnHeader.number">
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Button.columnHeader:pointerover">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+            <!-- Screen readers and UI automation name tree items by this. -->
+            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding AccessibleName}" />
+        </Style>
+        <!-- Let the file and category rows use the whole width, so counts line up on the right. -->
+        <Style Selector="TreeViewItem /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="4,1" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="Background" Value="#335B8DEF" />
+        </Style>
+        <Style Selector="Border.badge > TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.tile:pointerover">
+            <Setter Property="Background" Value="#1AFFFFFF" />
+        </Style>
+        <Style Selector="Border.tile.selected">
+            <Setter Property="BorderBrush" Value="#FF5CC27A" />
+            <Setter Property="Background" Value="#2A5CC27A" />
+        </Style>
+        <Style Selector="Button.recent">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
+        <!-- The sidebar's Overview row while the overview shows. -->
+        <Style Selector="Button.recent.current">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <!-- A row that jumps somewhere: a model using a texture, a texture a model uses. -->
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.link TextBlock.target">
+            <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+        </Style>
+        <Style Selector="Button.link:pointerover TextBlock.target">
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+    </Window.Styles>
+
+    <!-- The interface size (Settings, Ctrl+= and Ctrl+-): everything in the window is laid out and drawn larger. -->
+    <LayoutTransformControl x:Name="ZoomHost">
+    <DockPanel x:Name="Root">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto">
+        <!-- The shortcuts (F1): a window of its own, so it shows over the 3D views too. -->
+        <Popup x:Name="ShortcutsPopup" PlacementTarget="{Binding #Root}" Placement="Center"
+               IsLightDismissEnabled="True" OverlayDismissEventPassThrough="False">
+            <views:ShortcutsView x:Name="ShortcutsOverlay" />
+        </Popup>
+        <Menu>
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open files…" HotKey="Ctrl+O" InputGesture="Ctrl+O" Click="OnOpenClick" />
+                <MenuItem Header="Open a game _folder…" HotKey="Ctrl+Shift+O" InputGesture="Ctrl+Shift+O" Click="OnOpenFolderClick"
+                          ToolTip.Tip="A game folder, or any folder: its archives and those in the folders below it, and its texture pools" />
+                <MenuItem x:Name="RecentMenu" Header="Open _recent" ItemsSource="{Binding RecentPaths}"
+                          IsEnabled="{Binding HasRecent}" Click="OnRecentMenuClick" />
+                <MenuItem Header="Co_mpare game versions…" Click="OnCompareVersionsClick"
+                          ToolTip.Tip="What changed between two versions of the game (folders, or a snapshot saved before an update)" />
+                <Separator />
+                <MenuItem Header="_Close" HotKey="Ctrl+W" InputGesture="Ctrl+W" Click="OnCloseFileClick"
+                          IsEnabled="{Binding SelectedFile, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <MenuItem Header="_Rescan" HotKey="F5" InputGesture="F5" Click="OnRescanClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}"
+                          ToolTip.Tip="Scans the selected archive again, ignoring its cached scan" />
+                <Separator />
+                <MenuItem Header="_Settings…" HotKey="Ctrl+OemComma" InputGesture="Ctrl+OemComma" Click="OnSettingsClick" />
+                <Separator />
+                <MenuItem Header="E_xit" Click="OnExitClick" />
+            </MenuItem>
+            <MenuItem Header="_Export">
+                <MenuItem Header="Export _selected…" HotKey="Ctrl+E" InputGesture="Ctrl+E" Click="OnExportSelectedClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}" />
+                <MenuItem Header="Export _all shown…" HotKey="Ctrl+Shift+E" InputGesture="Ctrl+Shift+E" Click="OnExportShownClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}" />
+                <Separator />
+                <MenuItem Header="Models as _GLB (textures inside)" ToggleType="Radio" GroupName="models"
+                          IsChecked="{Binding ExportModelsAsGlb}" />
+                <MenuItem Header="Models as _FBX (binary 7.4, textures inside)" ToggleType="Radio" GroupName="models"
+                          IsChecked="{Binding ExportModelsAsFbx}" />
+                <MenuItem Header="Models as _OBJ (with MTL and PNG)" ToggleType="Radio" GroupName="models"
+                          IsChecked="{Binding ExportModelsAsObj}" />
+                <Separator />
+                <MenuItem Header="Textures as _PNG (top level)" ToggleType="Radio" GroupName="textures"
+                          IsChecked="{Binding ExportTexturesAsPng}" />
+                <MenuItem Header="Textures as _DDS (every level)" ToggleType="Radio" GroupName="textures"
+                          IsChecked="{Binding !ExportTexturesAsPng}" Click="OnDdsClick" />
+                <Separator />
+                <MenuItem Header="Extract raw data of selected…" Click="OnExtractSelectedClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}" />
+                <MenuItem Header="Extract raw data of all shown…" Click="OnExtractShownClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}" />
+                <Separator />
+                <MenuItem Header="_Queue export of this archive…" Click="OnQueueArchiveClick" IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}"
+                          ToolTip.Tip="All the archive's entries (or those the filter shows) as a job: in the background, a folder per kind, carrying on if Angel9 closes" />
+                <MenuItem Header="Queue export of the selected _dictionary…" Click="OnQueueDictionaryClick" IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}"
+                          ToolTip.Tip="Each model or texture of the selected dictionary as an item of a job" />
+                <MenuItem Header="Queue export of this texture _pool…" Click="OnQueuePoolClick"
+                          ToolTip.Tip="Every texture the Textures tab shows for the selected pool, as a job" />
+                <MenuItem Header="Export a _map area…" Click="OnExportAreaClick" IsEnabled="{Binding Map.IsReady}"
+                          ToolTip.Tip="The models placed in an area of the map (what the 2D map shows, or around the selection) and a list of the placements" />
+                <MenuItem Header="_Jobs…" Click="OnShowJobsClick" ToolTip.Tip="The export jobs, their progress, Pause, Resume and Cancel" />
+            </MenuItem>
+            <!-- Formats store names as hashes; these lists turn them back into names. -->
+            <MenuItem Header="_Names">
+                <MenuItem Header="_Add name lists…" Click="OnAddNamesClick" />
+                <MenuItem Header="_Harvest names from this archive" Click="OnHarvestNamesClick"
+                          IsEnabled="{Binding SelectedFile.IsArchive, FallbackValue=False}" />
+                <MenuItem Header="_Reload names" Click="OnReloadNamesClick" />
+                <Separator />
+                <MenuItem Header="_Open the names folder" Click="OnOpenNamesFolderClick" />
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem Header="_Overview" HotKey="Alt+Home" InputGesture="Alt+Home" Click="OnHomeClick"
+                          IsEnabled="{Binding HasFiles}"
+                          ToolTip.Tip="What the open game holds, the ways in, recent places and the background work" />
+                <MenuItem Header="_Files" HotKey="Ctrl+D1" InputGesture="Ctrl+1" Click="OnFilesModeClick" />
+                <MenuItem Header="_Map" HotKey="Ctrl+D2" InputGesture="Ctrl+2" Click="OnMapModeClick"
+                          ToolTip.Tip="Every placement of the game folder's world, from above and in 3D" />
+                <MenuItem Header="Map in _3D" HotKey="Ctrl+D3" InputGesture="Ctrl+3" Click="OnMap3DClick" />
+                <Separator />
+                <MenuItem Header="_Search everything…" InputGesture="Ctrl+K" Click="OnSearchMenuClick" />
+                <MenuItem Header="_Related" ToggleType="CheckBox" IsChecked="{Binding ShowRelated}"
+                          ToolTip.Tip="What is linked to what you are looking at, under the sidebar and under the map's inspector" />
+                <Separator />
+                <MenuItem Header="_Larger interface" HotKey="Ctrl+OemPlus" InputGesture="Ctrl+OemPlus" Click="OnZoomInClick"
+                          ToolTip.Tip="Draws everything larger: 125%, 150%, 175% (also in Settings)" />
+                <MenuItem Header="_Smaller interface" HotKey="Ctrl+OemMinus" InputGesture="Ctrl+OemMinus" Click="OnZoomOutClick" />
+                <MenuItem Header="Interface at 100%" HotKey="Ctrl+D0" InputGesture="Ctrl+0" Click="OnZoomResetClick" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Keyboard shortcuts" HotKey="F1" InputGesture="F1" Click="OnShortcutsClick" />
+                <Separator />
+                <MenuItem Header="GPU _benchmark…" Click="OnGpuBenchmarkClick" />
+                <MenuItem Header="_About Angel9" Click="OnAboutClick" />
+            </MenuItem>
+        </Menu>
+            <!-- Back, Forward, global search (Ctrl+K) and the Related panel. -->
+            <views:NavigationBar x:Name="NavigationBar" Grid.Column="1" Margin="12,2,12,2" />
+            <!-- The app's two halves: the files, and the map of the game folder's world. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,2,10,2" VerticalAlignment="Center">
+                <ToggleButton x:Name="FilesModeButton" Content="Files" Padding="14,3" IsChecked="{Binding !IsMapMode}"
+                              Click="OnFilesModeClick" ToolTip.Tip="Archives, texture pools and their contents (Ctrl+1)" />
+                <ToggleButton x:Name="MapModeButton" Content="Map" Padding="14,3" IsChecked="{Binding IsMapMode}"
+                              Click="OnMapModeClick" ToolTip.Tip="The game folder's world: a 2D map and a 3D fly-through (Ctrl+2)" />
+            </StackPanel>
+        </Grid>
+
+        <Border DockPanel.Dock="Bottom" Padding="10,4">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Opacity="0.75"
+                           ToolTip.Tip="{Binding Status}" />
+                <!-- The background passes (scans, texture usage, clips, collision, search, the map's world) as one line; a click lists each. -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                    <Button x:Name="BackgroundWorkButton" Padding="10,1" MinHeight="0" Background="Transparent" BorderThickness="0"
+                            IsVisible="{Binding Home.WorkSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            AutomationProperties.Name="Background work"
+                            ToolTip.Tip="What Angel9 reads in the background, how far it got and about how long is left. Browsing goes on meanwhile.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="BackgroundWorkText" Text="{Binding Home.WorkSummary}" MaxWidth="460" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Opacity="0.7" FontSize="12" />
+                            <ProgressBar Width="90" Minimum="0" Maximum="100" Value="{Binding Home.WorkProgress}" VerticalAlignment="Center"
+                                         IsVisible="{Binding Home.IsBusy}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedRight">
+                                <StackPanel Width="400" Margin="4" Spacing="2">
+                                    <TextBlock Text="BACKGROUND WORK" FontSize="11" FontWeight="SemiBold" Opacity="0.6" Margin="0,0,0,8" />
+                                    <ItemsControl x:Name="WorkList" ItemsSource="{Binding Home.Work}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:HomeWorkRow">
+                                                <Grid ColumnDefinitions="18,*" Margin="0,0,0,10">
+                                                    <TextBlock Text="{Binding Mark}" FontWeight="Bold" Opacity="0.7" />
+                                                    <StackPanel Grid.Column="1" Spacing="1">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Status}" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+                                                        <ProgressBar IsVisible="{Binding IsRunning}" Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Show the overview" Click="OnHomeClick" HorizontalAlignment="Left" Padding="12,3" IsVisible="{Binding HasFiles}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <!-- Export jobs: what runs and how far; a click shows the Jobs panel. -->
+                    <Button x:Name="JobsButton" Padding="10,1" MinHeight="0" Background="Transparent" BorderThickness="0"
+                            IsVisible="{Binding Jobs.HasJobs}" AutomationProperties.Name="Export jobs"
+                            ToolTip.Tip="Batch exports: they run in the background, one after another, and carry on if Angel9 closes">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="JobsText" Text="{Binding Jobs.Summary}" MaxWidth="380" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Opacity="0.7" FontSize="12" />
+                            <ProgressBar Width="90" Minimum="0" Maximum="100" Value="{Binding Jobs.Progress}" VerticalAlignment="Center"
+                                         IsVisible="{Binding Jobs.IsRunning}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedRight">
+                                <views:JobsPanel x:Name="JobsPanel" DataContext="{Binding Jobs}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+                <Button Grid.Column="2" Content="Show folder" Padding="12,2" Click="OnShowResultFolderClick"
+                        IsVisible="{Binding SelectedFile.ResultFolder, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                        ToolTip.Tip="{Binding SelectedFile.ResultFolder}" />
+                <ProgressBar Grid.Column="3" Width="180" Minimum="0" Maximum="100"
+                             Value="{Binding SelectedFile.BusyProgress, FallbackValue=0}"
+                             IsVisible="{Binding SelectedFile.IsBusy, FallbackValue=False}" />
+                <Button Grid.Column="4" Content="Stop" Padding="12,2" Click="OnStopClick"
+                        IsVisible="{Binding SelectedFile.IsBusy, FallbackValue=False}" />
+            </Grid>
+        </Border>
+
+        <!-- The files or the map. Related sits under the sidebar's tree, and under the map's inspector. -->
+        <Grid>
+            <!-- The map stays made while hidden, so its 3D view keeps the models it loaded. -->
+            <Panel IsVisible="{Binding IsMapMode}">
+                <views:MapView x:Name="MapPanel" DataContext="{Binding Map}" />
+            </Panel>
+        <Panel IsVisible="{Binding !IsMapMode}">
+            <!-- Nothing open yet. -->
+            <ScrollViewer IsVisible="{Binding !HasFiles}">
+                <StackPanel MaxWidth="560" Margin="32" Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <controls:BrandLogo Height="52" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                    <TextBlock Text="Explore a game's RPF9 archives and texture pools: models, textures, clips, collision, text and the map of its world."
+                               TextWrapping="Wrap" Opacity="0.75" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button x:Name="WelcomeOpenFolderButton" Classes="accent" Content="Open a game folder…" Padding="16,6" Click="OnOpenFolderClick"
+                                ToolTip.Tip="The folder the game is installed in: every archive and texture pool in it, and its map (Ctrl+Shift+O)" />
+                        <Button x:Name="WelcomeOpenButton" Content="Open files…" Padding="16,6" Click="OnOpenClick"
+                                ToolTip.Tip="Single archives (.rpf) or texture pools (.ttpf) (Ctrl+O)" />
+                    </StackPanel>
+                    <TextBlock Text="Or drop archives, texture pools or a folder onto this window."
+                               TextWrapping="Wrap" Opacity="0.6" />
+                    <StackPanel Spacing="2" Margin="0,12,0,0"
+                                IsVisible="{Binding HasRecent}">
+                        <TextBlock Text="Recent" FontWeight="SemiBold" Margin="8,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding RecentPaths}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button Classes="recent" Click="OnRecentClick" Tag="{Binding}" ToolTip.Tip="{Binding}">
+                                        <TextBlock Text="{Binding}" TextTrimming="PrefixCharacterEllipsis" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.55" FontSize="12" Margin="0,12,0,0"
+                               Text="Archives are scanned once, then load from a cache. A game folder opens on an overview of what it holds; Ctrl+K searches everything, and F1 lists the keys." />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid x:Name="FilesGrid" ColumnDefinitions="270,4,*" IsVisible="{Binding HasFiles}">
+                <Grid x:Name="SidebarGrid" RowDefinitions="*,4,300">
+                <!-- Two tabs: the open archives in their folders, and the texture pools found, by folder. -->
+                <TabControl x:Name="SidebarTabs" Grid.Column="0" Padding="0" Classes="sidebar"
+                            SelectedIndex="{Binding SidebarTabIndex}">
+                    <TabItem Header="{Binding ArchivesTabTitle}" FontSize="14">
+                        <DockPanel>
+                            <!-- The overview of the open game: what it holds, ways in, background work. -->
+                            <Button x:Name="OverviewButton" DockPanel.Dock="Top" Classes="recent" Classes.current="{Binding IsHomeShown}"
+                                    Click="OnHomeClick" Margin="4,4,4,2" Padding="12,5"
+                                    AutomationProperties.Name="Overview"
+                                    ToolTip.Tip="What the open game holds, the ways in, recent places and the background work (Alt+Home)">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="1.4" VerticalAlignment="Center" StrokeJoin="Round"
+                                          Stroke="{DynamicResource LinkBrush}" Data="M1,7 L8,1 L15,7 M3,5.5 V15 H13 V5.5 M6.5,15 V10 H9.5 V15" />
+                                    <TextBlock Grid.Column="1" Text="Overview" FontWeight="SemiBold" />
+                                </Grid>
+                            </Button>
+                        <Panel>
+                            <TextBlock Text="No archives open. Open a game folder (Ctrl+Shift+O) or some archives (Ctrl+O)."
+                                       IsVisible="{Binding !HasArchives}" TextWrapping="Wrap" Opacity="0.6" Margin="16" />
+                            <TreeView x:Name="Sidebar" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ItemsSource="{Binding ArchiveItems}"
+                                      SelectedItem="{Binding SelectedArchiveNode}">
+                                <TreeView.DataTemplates>
+                                    <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,2" ToolTip.Tip="{Binding Path}">
+                                            <PathIcon Width="14" Height="14" Opacity="0.75" Data="M1,3 H6 L8,5 H15 V14 H1 Z" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Text="{Binding CountText}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        </Grid>
+                                    </TreeDataTemplate>
+                                    <TreeDataTemplate DataType="vm:OpenedFileViewModel" ItemsSource="{Binding Categories}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,3">
+                                            <Border Classes="badge">
+                                                <TextBlock Text="{Binding Badge}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Path}" />
+                                                <TextBlock Text="{Binding Summary}" Opacity="0.65" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                <ProgressBar Height="3" MinHeight="3" Minimum="0" Maximum="100" Margin="0,3,0,0"
+                                                             Value="{Binding BusyProgress}" IsVisible="{Binding IsBusy}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </TreeDataTemplate>
+                                    <DataTemplate DataType="vm:CategoryNodeViewModel">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                     Fill="{Binding Category, Converter={x:Static controls:CategoryBrush.Instance}}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Text="{Binding CountText}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </TreeView.DataTemplates>
+                            </TreeView>
+                        </Panel>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="{Binding PoolsTabTitle}" FontSize="14">
+                        <Panel>
+                            <TextBlock Text="No texture pools found. Open a game folder, or an archive with data/ttdb pools near it."
+                                       IsVisible="{Binding !HasPools}" TextWrapping="Wrap" Opacity="0.6" Margin="16" />
+                            <!-- All pools together first; then each folder (terrain, props…), which also shows its pools together. -->
+                            <TreeView x:Name="PoolTree" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ItemsSource="{Binding PoolItems}"
+                                      SelectedItem="{Binding SelectedPoolNode}">
+                                <TreeView.DataTemplates>
+                                    <DataTemplate DataType="vm:PoolLibraryViewModel">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,3"
+                                              ToolTip.Tip="Every pool's textures together">
+                                            <Border Classes="badge" Background="#3346B56F">
+                                                <TextBlock Text="ALL" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="All texture pools" FontWeight="SemiBold" />
+                                                <TextBlock Opacity="0.65" FontSize="11" Text="{Binding Summary}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                    <TreeDataTemplate DataType="vm:PoolCategoryViewModel" ItemsSource="{Binding Pools}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,3"
+                                              ToolTip.Tip="This folder's pools together; open it to pick one pool">
+                                            <PathIcon Width="14" Height="14" Opacity="0.75" Data="M1,3 H6 L8,5 H15 V14 H1 Z" Foreground="#FF5CC27A" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Opacity="0.65" FontSize="11" Text="{Binding Summary}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </TreeDataTemplate>
+                                    <DataTemplate DataType="vm:PoolNodeViewModel">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Path}">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </TreeView.DataTemplates>
+                            </TreeView>
+                        </Panel>
+                    </TabItem>
+                </TabControl>
+                <!-- What is linked to what is shown: under the tree, so it takes no width from the previews. -->
+                <GridSplitter Grid.Row="1" x:Name="RelatedSplitter" ResizeDirection="Rows" IsVisible="{Binding ShowRelated}"
+                              DragCompleted="OnRelatedSplitterDragCompleted"
+                              ToolTip.Tip="Drag to share the height between the sidebar and Related; it is remembered." />
+                <Panel Grid.Row="2" IsVisible="{Binding ShowRelated}">
+                    <views:RelatedPanel x:Name="RelatedPanel" DataContext="{Binding Related}" />
+                </Panel>
+                </Grid>
+
+                <GridSplitter Grid.Column="1" x:Name="SidebarSplitter" ResizeDirection="Columns" DragCompleted="OnSidebarSplitterDragCompleted" />
+
+                <Panel Grid.Column="2">
+                    <TextBlock Text="Select an archive or a texture pool on the left, or open the overview (Alt+Home)."
+                               IsVisible="{Binding ShowsNothing}" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
+
+                    <!-- The open game at a glance: what it holds, the ways in, recent places, background work. -->
+                    <Panel IsVisible="{Binding IsHomeShown}">
+                        <views:HomeView x:Name="HomePanel" DataContext="{Binding Home}" />
+                    </Panel>
+
+                    <Grid x:Name="ContentGrid" RowDefinitions="Auto,*,4,2*"
+                          IsVisible="{Binding ShowsFile}">
+
+                        <!-- Where we are, and the filter. -->
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="12,8,12,6">
+                            <TextBlock VerticalAlignment="Center" FontSize="15" MaxWidth="420" TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding SelectedFile.Name, FallbackValue=''}" FontWeight="SemiBold" />
+                                <Run Text="  ›  " Foreground="Gray" />
+                                <Run Text="{Binding SelectedFile.ScopeTitle, FallbackValue=''}" />
+                            </TextBlock>
+                            <TextBox Grid.Column="1" x:Name="FilterBox" Classes="clearButton"
+                                     IsVisible="{Binding SelectedFile.IsArchive, FallbackValue=True}"
+                                     Text="{Binding SelectedFile.FilterText}"
+                                     PlaceholderText="Filter (Ctrl+F): name, type:models, kind:xml, size:>1mb, -exclude"
+                                     ToolTip.Tip="Words match names. type: picks a category (models, textures, metadata, text, resources, other) or a type (drawable, fragment, text_table). kind: matches the type shown. size: takes &gt; &gt;= &lt; &lt;= = with b, kb, mb, gb. A leading - excludes. Escape clears." />
+                            <TextBlock Grid.Column="2" Text="{Binding SelectedFile.CountText}"
+                                       VerticalAlignment="Center" Opacity="0.7" />
+                        </Grid>
+
+                        <!-- Entries. The headers sort the list; clicking the sorted column again reverses it. -->
+                        <DockPanel Grid.Row="1" x:Name="EntryPane">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,160,90,90,120,64" Margin="12,0,12,2">
+                                <Button Classes="columnHeader" Grid.Column="0" Click="OnSortClick" Padding="16,2,0,2"
+                                        Tag="{x:Static archives:EntrySortColumn.Name}"
+                                        Content="{Binding SelectedFile.NameHeader, FallbackValue=Name}" />
+                                <Button Classes="columnHeader" Grid.Column="1" Click="OnSortClick"
+                                        Tag="{x:Static archives:EntrySortColumn.Kind}"
+                                        Content="{Binding SelectedFile.KindHeader, FallbackValue=Type}" />
+                                <Button Classes="columnHeader number" Grid.Column="2" Click="OnSortClick"
+                                        Tag="{x:Static archives:EntrySortColumn.Size}"
+                                        Content="{Binding SelectedFile.SizeHeader, FallbackValue=Size}" />
+                                <Button Classes="columnHeader number" Grid.Column="3" Click="OnSortClick"
+                                        Tag="{x:Static archives:EntrySortColumn.Stored}"
+                                        Content="{Binding SelectedFile.StoredHeader, FallbackValue=Stored}" />
+                                <Button Classes="columnHeader number" Grid.Column="4" Click="OnSortClick"
+                                        Tag="{x:Static archives:EntrySortColumn.Offset}"
+                                        Content="{Binding SelectedFile.OffsetHeader, FallbackValue=Offset}" />
+                                <Button Classes="columnHeader number" Grid.Column="5" Click="OnSortClick"
+                                        Tag="{x:Static archives:EntrySortColumn.Chunks}"
+                                        Content="{Binding SelectedFile.ChunksHeader, FallbackValue=Chunks}" />
+                            </Grid>
+                            <Panel>
+                                <ListBox x:Name="EntriesList" Classes="dense" AutoScrollToSelectedItem="False"
+                                         ItemsSource="{Binding SelectedFile.VisibleEntries}"
+                                         SelectedItem="{Binding SelectedFile.SelectedEntry}"
+                                         SelectionMode="Multiple"
+                                         DoubleTapped="OnEntryDoubleTapped">
+                                    <ListBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="_Export…" InputGesture="Ctrl+E" Click="OnExportSelectedClick" />
+                                            <MenuItem Header="Extract _raw data…" Click="OnExtractSelectedClick" />
+                                            <Separator />
+                                            <MenuItem Header="Copy _name" Click="OnCopyEntryNameClick" />
+                                            <MenuItem Header="Copy _offset" Click="OnCopyEntryOffsetClick" />
+                                            <Separator />
+                                            <MenuItem Header="Show _bytes" Click="OnShowBytesClick" />
+                                            <MenuItem Header="Show _details" Click="OnShowDetailsClick" />
+                                        </ContextMenu>
+                                    </ListBox.ContextMenu>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EntryRowViewModel">
+                                            <Grid ColumnDefinitions="*,160,90,90,120,64">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                             Fill="{Binding Category, Converter={x:Static controls:CategoryBrush.Instance}}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                                <TextBlock Grid.Column="1" Text="{Binding Kind}" TextTrimming="CharacterEllipsis" Opacity="0.85" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Size}" TextAlignment="Right" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Stored}" TextAlignment="Right" Opacity="0.7" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Offset}" TextAlignment="Right" Opacity="0.7" />
+                                                <TextBlock Grid.Column="5" Text="{Binding Chunks}" TextAlignment="Right" Opacity="0.7" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Text="{Binding SelectedFile.EmptyText}"
+                                           IsVisible="{Binding SelectedFile.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center"
+                                           Opacity="0.6" />
+                            </Panel>
+                        </DockPanel>
+
+                        <GridSplitter Grid.Row="2" x:Name="ContentSplitter" ResizeDirection="Rows" DragCompleted="OnContentSplitterDragCompleted"
+                                      ToolTip.Tip="Drag to share the height between the list and the preview; it is remembered." />
+
+                        <!-- Previews; the order matches PreviewTab. Selecting an entry opens the tab that shows it. -->
+                        <TabControl Grid.Row="3" SelectedIndex="{Binding SelectedFile.PreviewTabIndex, FallbackValue=0}">
+                            <TabItem Header="Hex">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" Margin="12,4,12,8">
+                                        <TextBlock Classes="caption" Text="{Binding SelectedFile.HexCaption}" />
+                                        <CheckBox Grid.Column="1" Content="Show as stored in the archive"
+                                                  IsChecked="{Binding SelectedFile.ShowStored}"
+                                                  IsVisible="{Binding SelectedFile.SelectedEntry, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <TextBox Grid.Column="2" x:Name="GoToBox" Width="170"
+                                                 PlaceholderText="Go to offset (hex)" KeyDown="OnGoToKeyDown" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto,4,270">
+                                        <!-- Source first: the view clamps positions to its source. -->
+                                        <controls:HexView x:Name="Hex"
+                                                          Source="{Binding SelectedFile.HexSource}"
+                                                          TopLine="{Binding SelectedFile.HexTopLine, Mode=TwoWay}"
+                                                          SelectionAnchor="{Binding SelectedFile.HexAnchor, Mode=TwoWay}"
+                                                          CaretOffset="{Binding SelectedFile.HexCaret, Mode=TwoWay}"
+                                                          HighlightStart="{Binding SelectedFile.HexHighlightStart}"
+                                                          HighlightLength="{Binding SelectedFile.HexHighlightLength}">
+                                            <controls:HexView.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Copy as _hex" InputGesture="Ctrl+C" Click="OnCopyHexClick" />
+                                                    <MenuItem Header="Copy as _text" InputGesture="Ctrl+Shift+C" Click="OnCopyTextClick" />
+                                                    <MenuItem Header="Copy _offset" Click="OnCopyOffsetClick" />
+                                                    <Separator />
+                                                    <MenuItem Header="Select _all" InputGesture="Ctrl+A" Click="OnSelectAllClick" />
+                                                </ContextMenu>
+                                            </controls:HexView.ContextMenu>
+                                        </controls:HexView>
+                                        <ScrollBar Grid.Column="1" Orientation="Vertical"
+                                                   AllowAutoHide="False" Visibility="Visible"
+                                                   Minimum="0" SmallChange="1"
+                                                   Maximum="{Binding #Hex.MaxTopLine}"
+                                                   ViewportSize="{Binding #Hex.VisibleLines}"
+                                                   LargeChange="{Binding #Hex.VisibleLines}"
+                                                   Value="{Binding #Hex.TopLine, Mode=TwoWay}" />
+
+                                        <GridSplitter Grid.Column="2" ResizeDirection="Columns" />
+
+                                        <!-- Data inspector: the bytes at the start of the selection as numbers. -->
+                                        <DockPanel Grid.Column="3" MinWidth="160" Margin="12,0,8,8">
+                                            <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedFile.SelectionText}"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                                            <CheckBox DockPanel.Dock="Top" Content="Big-endian"
+                                                      IsChecked="{Binding SelectedFile.InspectBigEndian}" />
+                                            <ScrollViewer>
+                                                <ItemsControl ItemsSource="{Binding SelectedFile.Inspector}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:PropertyRow">
+                                                            <Grid ColumnDefinitions="70,*" Margin="0,2">
+                                                                <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.65" />
+                                                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </DockPanel>
+                                    </Grid>
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="Text">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="12,4,12,8">
+                                        <TextBlock Classes="caption" Text="{Binding SelectedFile.PreviewCaption}"
+                                                   ToolTip.Tip="{Binding SelectedFile.PreviewCaption}" />
+                                        <Button Grid.Column="1" Content="Show as text anyway" Padding="12,2"
+                                                Click="OnShowTextAnywayClick"
+                                                IsVisible="{Binding SelectedFile.CanShowTextAnyway, FallbackValue=False}" />
+                                    </Grid>
+                                    <TextBox x:Name="TextPreviewBox"
+                                             Text="{Binding SelectedFile.PreviewText, Mode=OneWay}"
+                                             IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                             FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             Margin="8,0,8,8" />
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="Textures">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="12,4,12,8">
+                                        <TextBlock Classes="caption" Text="{Binding SelectedFile.TexturePreview.Caption}"
+                                                   ToolTip.Tip="{Binding SelectedFile.TexturePreview.Caption}" />
+                                        <Button Grid.Column="1" Content="Export PNG…" Padding="12,2" Click="OnExportPngClick"
+                                                ToolTip.Tip="The level shown; for a cube shown whole, its six faces as one cross."
+                                                IsEnabled="{Binding SelectedFile.TexturePreview.SelectedTexture, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                                        <Button Grid.Column="2" Content="Export DDS…" Padding="12,2" Click="OnExportDdsClick"
+                                                ToolTip.Tip="Every level as stored; a cube with all six faces, an array with every slice."
+                                                IsEnabled="{Binding SelectedFile.TexturePreview.SelectedTexture, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                                        <Button Grid.Column="3" Content="Export all…" Padding="12,2" Click="OnExportAllTexturesClick"
+                                                IsEnabled="{Binding SelectedFile.TexturePreview.HasTextures, FallbackValue=False}"
+                                                ToolTip.Tip="Every texture listed here, one file each, in the format chosen in the Export menu." />
+                                    </Grid>
+                                    <Grid x:Name="TextureColumns" ColumnDefinitions="330,4,*,4,260" IsVisible="{Binding SelectedFile.TexturePreview.HasTextures, FallbackValue=False}">
+                                        <DockPanel>
+                                            <!-- Filter and view: thumbnails in a grid, or names in a list. -->
+                                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="4,0,4,6">
+                                                <TextBox x:Name="TextureFilterBox" Classes="clearButton"
+                                                         Text="{Binding SelectedFile.TexturePreview.Filter}"
+                                                         PlaceholderText="Filter: name, bc7, 2048, usedby:house, is:unnamed"
+                                                         ToolTip.Tip="Words must each appear in the name, format, size or shape; a leading - excludes. usedby:&lt;model&gt; keeps the textures of models whose name contains it; is:named, is:unnamed, is:used and is:unused keep what they say. Export all… exports what is shown." />
+                                                <RadioButton Grid.Column="1" Content="Grid" GroupName="textureView" VerticalAlignment="Center"
+                                                             IsChecked="{Binding SelectedFile.TexturePreview.ShowGrid}" />
+                                                <RadioButton Grid.Column="2" Content="List" GroupName="textureView" VerticalAlignment="Center"
+                                                             IsChecked="{Binding SelectedFile.TexturePreview.ShowList}" />
+                                            </Grid>
+                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedFile.TexturePreview.VisibleText}"
+                                                       Opacity="0.6" FontSize="12" Margin="6,4,0,0" />
+                                            <Panel>
+                                                <ListBox x:Name="TextureList" Classes="dense" AutoScrollToSelectedItem="False"
+                                                         IsVisible="{Binding SelectedFile.TexturePreview.ShowList, FallbackValue=False}"
+                                                         ItemsSource="{Binding SelectedFile.TexturePreview.Visible}"
+                                                         SelectedItem="{Binding SelectedFile.TexturePreview.SelectedTexture}">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:TextureRowViewModel">
+                                                            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="6">
+                                                                <TextBlock Text="{Binding Flag}" FontSize="11" VerticalAlignment="Center" />
+                                                                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                                    <TextBlock Text="{Binding Name}" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Grid.Column="1" Text="{Binding UsedByText}" FontSize="11" Opacity="0.55"
+                                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                </Grid>
+                                                                <TextBlock Grid.Column="2" Opacity="0.65" FontSize="12" VerticalAlignment="Center">
+                                                                    <Run Text="{Binding Size}" /><Run Text="  " /><Run Text="{Binding Format}" />
+                                                                </TextBlock>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                                <!-- Rows of thumbnails; only the rows in view are made, and their previews decode as they appear. -->
+                                                <ScrollViewer x:Name="TextureGridScroll" Focusable="True"
+                                                              IsVisible="{Binding SelectedFile.TexturePreview.ShowGrid, FallbackValue=True}"
+                                                              HorizontalScrollBarVisibility="Disabled"
+                                                              SizeChanged="OnTextureGridSizeChanged">
+                                                    <ItemsControl x:Name="TextureGrid" ItemsSource="{Binding SelectedFile.TexturePreview.GridRows}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <VirtualizingStackPanel />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:TextureTileRow">
+                                                                <ItemsControl ItemsSource="{Binding Tiles}" Margin="4,0,4,6">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate x:DataType="vm:TextureRowViewModel">
+                                                                            <Border Classes="tile" Classes.selected="{Binding IsSelected}"
+                                                                                    Width="128" Height="164" CornerRadius="4" Padding="4"
+                                                                                    PointerPressed="OnTilePressed" ToolTip.Tip="{Binding}">
+                                                                                <DockPanel>
+                                                                                    <!-- The first model that uses it: most pool textures have no stored name. -->
+                                                                                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding UsedByText}" FontSize="10" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                                                                    <TextBlock DockPanel.Dock="Bottom" FontSize="10" Opacity="0.6" TextTrimming="CharacterEllipsis">
+                                                                                        <Run Text="{Binding Size}" /><Run Text=" " /><Run Text="{Binding Format}" />
+                                                                                    </TextBlock>
+                                                                                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                                                                    <Panel Background="#FF1E1E1E">
+                                                                                        <!-- Without smoothing, as in the large view. -->
+                                                                                        <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+                                                                                               Source="{Binding Thumbnail, Converter={x:Static controls:RgbaBitmapConverter.Instance}}" />
+                                                                                        <TextBlock Text="{Binding Flag}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2" FontSize="11" />
+                                                                                        <TextBlock Text="{Binding ThumbnailProblem}" IsVisible="{Binding HasThumbnailProblem}"
+                                                                                                   FontSize="10" Opacity="0.7" TextWrapping="Wrap" Margin="4"
+                                                                                                   VerticalAlignment="Center" TextAlignment="Center" />
+                                                                                    </Panel>
+                                                                                </DockPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </Panel>
+                                        </DockPanel>
+                                        <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+                                        <DockPanel Grid.Column="2" Margin="8,0,8,8">
+                                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="0,0,0,6">
+                                                <ComboBox x:Name="MipBox" MinWidth="140"
+                                                          ItemsSource="{Binding SelectedFile.TexturePreview.MipChoices}"
+                                                          SelectedIndex="{Binding SelectedFile.TexturePreview.SelectedMip}" />
+                                                <!-- Array slices, cube faces (all six together first) and volume slices. -->
+                                                <ComboBox Grid.Column="1" x:Name="SliceBox" MinWidth="120" MaxDropDownHeight="360"
+                                                          ItemsSource="{Binding SelectedFile.TexturePreview.SliceChoices}"
+                                                          SelectedIndex="{Binding SelectedFile.TexturePreview.SelectedSlice}"
+                                                          IsVisible="{Binding SelectedFile.TexturePreview.HasSlices, FallbackValue=False}" />
+                                                <TextBlock Grid.Column="2" Classes="caption" Text="{Binding SelectedFile.TexturePreview.ImageCaption}"
+                                                           ToolTip.Tip="{Binding SelectedFile.TexturePreview.ImageCaption}" />
+                                            </Grid>
+                                            <!-- Pixels are drawn without smoothing, so tiling mistakes stay visible. -->
+                                            <Border Background="#FF1E1E1E" CornerRadius="4" ClipToBounds="True">
+                                                <Panel>
+                                                    <!-- A cube shown whole: clicking a face shows it alone, and hovering names it. -->
+                                                    <Image x:Name="TextureImage" Stretch="Uniform" Margin="4"
+                                                           RenderOptions.BitmapInterpolationMode="None"
+                                                           PointerPressed="OnTextureImagePointerPressed" PointerMoved="OnTextureImagePointerMoved"
+                                                           Source="{Binding SelectedFile.TexturePreview.Image, Converter={x:Static controls:RgbaBitmapConverter.Instance}}" />
+                                                    <!-- Face names over the cross. The cross is always 4:3, so a 4:3 grid scaled the same way lines up with it. -->
+                                                    <Viewbox Stretch="Uniform" Margin="4" IsHitTestVisible="False"
+                                                             IsVisible="{Binding SelectedFile.TexturePreview.ShowsCross, FallbackValue=False}">
+                                                        <Grid x:Name="CubeFaceLabels" Width="400" Height="300" ColumnDefinitions="*,*,*,*" RowDefinitions="*,*,*">
+                                                            <Grid.Styles>
+                                                                <Style Selector="Border.face">
+                                                                    <Setter Property="Background" Value="#B0000000" />
+                                                                    <Setter Property="CornerRadius" Value="3" />
+                                                                    <Setter Property="Padding" Value="4,1" />
+                                                                    <Setter Property="Margin" Value="3" />
+                                                                    <Setter Property="HorizontalAlignment" Value="Left" />
+                                                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                                                </Style>
+                                                                <Style Selector="Border.face > TextBlock">
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                    <Setter Property="FontSize" Value="11" />
+                                                                </Style>
+                                                            </Grid.Styles>
+                                                            <Border Classes="face" Grid.Column="2" Grid.Row="1"><TextBlock Text="+X" /></Border>
+                                                            <Border Classes="face" Grid.Column="0" Grid.Row="1"><TextBlock Text="−X" /></Border>
+                                                            <Border Classes="face" Grid.Column="1" Grid.Row="0"><TextBlock Text="+Y" /></Border>
+                                                            <Border Classes="face" Grid.Column="1" Grid.Row="2"><TextBlock Text="−Y" /></Border>
+                                                            <Border Classes="face" Grid.Column="1" Grid.Row="1"><TextBlock Text="+Z" /></Border>
+                                                            <Border Classes="face" Grid.Column="3" Grid.Row="1"><TextBlock Text="−Z" /></Border>
+                                                        </Grid>
+                                                    </Viewbox>
+                                                </Panel>
+                                            </Border>
+                                        </DockPanel>
+                                        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+                                        <ScrollViewer Grid.Column="4">
+                                            <StackPanel Margin="8,0,8,8">
+                                                <ItemsControl ItemsSource="{Binding SelectedFile.TexturePreview.Details}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:PropertyRow">
+                                                            <Grid ColumnDefinitions="80,*" Margin="0,2">
+                                                                <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.65" />
+                                                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <!-- The models whose materials use the texture; a click shows one in the Model tab. -->
+                                                <TextBlock x:Name="UsedByTitle" Text="{Binding SelectedFile.TexturePreview.UsedByTitle, FallbackValue=''}"
+                                                           FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,14,0,4" />
+                                                <ItemsControl x:Name="UsedByList" ItemsSource="{Binding SelectedFile.TexturePreview.UsedBy, FallbackValue={x:Null}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:TextureUserRow">
+                                                            <Button Classes="link" Click="OnUsedByClick" HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Left" Padding="4,2"
+                                                                    ToolTip.Tip="Show this model in the Model tab">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                                    <TextBlock Classes="target" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Where}" Opacity="0.55" FontSize="11" VerticalAlignment="Center"
+                                                                               MaxWidth="96" TextTrimming="CharacterEllipsis" />
+                                                                </Grid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="Model">
+                                <DockPanel>
+                                    <!-- The caption, then the switches and exports, which wrap onto a second line when the width runs out (a narrow window, a large interface size). -->
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="12,4,12,8">
+                                        <TextBlock Classes="caption" MaxWidth="240" Text="{Binding SelectedFile.ModelPreview.Caption}"
+                                                   ToolTip.Tip="{Binding SelectedFile.ModelPreview.Caption}" />
+                                        <WrapPanel Grid.Column="1" HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="4">
+                                        <CheckBox Grid.Column="1" Content="Textures" IsChecked="{Binding SelectedFile.ModelPreview.Textured}" />
+                                        <CheckBox Grid.Column="2" Content="Wireframe" IsChecked="{Binding SelectedFile.ModelPreview.Wireframe}" />
+                                        <CheckBox Grid.Column="3" x:Name="ShowBonesBox" Content="Bones" IsChecked="{Binding SelectedFile.ModelPreview.ShowBones}"
+                                                  IsEnabled="{Binding SelectedFile.ModelPreview.HasSkeleton, FallbackValue=False}"
+                                                  ToolTip.Tip="Draws the skeleton over the model; pick a bone in the Bones list to see where it is." />
+                                        <ToggleButton Grid.Column="4" x:Name="ExpandViewButton" Content="Larger view" Padding="12,2" Click="OnExpandViewClick" HotKey="Ctrl+Shift+F"
+                                                      ToolTip.Tip="Hides the entry list while the Model tab shows, so the view has the whole height (Ctrl+Shift+F). Click again to bring the list back." />
+                                        <Button Grid.Column="5" Content="Export OBJ…" Padding="12,2" Click="OnExportObjClick"
+                                                IsEnabled="{Binding SelectedFile.ModelPreview.Model, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                                        <Button Grid.Column="6" Content="Export GLB…" Padding="12,2" Click="OnExportGlbClick"
+                                                IsEnabled="{Binding SelectedFile.ModelPreview.Model, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                ToolTip.Tip="One file with the textures inside; with the skeleton, and with the clip that is playing." />
+                                        <Button Grid.Column="7" x:Name="ExportFbxButton" Content="Export FBX…" Padding="12,2" Click="OnExportFbxClick"
+                                                IsEnabled="{Binding SelectedFile.ModelPreview.Model, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                ToolTip.Tip="Binary FBX 7.4 with the textures inside; with the skeleton, the skin and the clip that is playing." />
+                                        </WrapPanel>
+                                    </Grid>
+                                    <Grid x:Name="ModelColumns" ColumnDefinitions="220,4,*,4,320" IsVisible="{Binding SelectedFile.ModelPreview.HasContent, FallbackValue=False}">
+                                        <ListBox x:Name="DrawableList" Classes="dense" AutoScrollToSelectedItem="False"
+                                                 ItemsSource="{Binding SelectedFile.ModelPreview.Drawables}"
+                                                 SelectedItem="{Binding SelectedFile.ModelPreview.SelectedDrawable}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:DrawableRowViewModel">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Lods, StringFormat='LOD {0}'}" Opacity="0.65" FontSize="12" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+                                        <DockPanel Grid.Column="2" Margin="8,0,8,8">
+                                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,0,0,6">
+                                                <ComboBox x:Name="LodBox" MinWidth="90" IsVisible="{Binding SelectedFile.ModelPreview.HasDrawables, FallbackValue=False}"
+                                                          ItemsSource="{Binding SelectedFile.ModelPreview.Lods}"
+                                                          SelectedItem="{Binding SelectedFile.ModelPreview.SelectedLod}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding StringFormat='LOD {0}'}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding SelectedFile.ModelPreview.ModelCaption}"
+                                                           ToolTip.Tip="{Binding SelectedFile.ModelPreview.ModelCaption}" />
+                                            </Grid>
+                                            <!-- The GPU view, or the software renderer without a usable GPU. -->
+                                            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="0,6,0,0">
+                                                <CheckBox Content="Grid" IsChecked="{Binding #ModelViewer.Grid}"
+                                                          IsVisible="{Binding #ModelViewer.UsesGpu}" />
+                                                <CheckBox Grid.Column="1" Content="Smooth" IsChecked="{Binding #ModelViewer.Smooth}"
+                                                          IsVisible="{Binding #ModelViewer.UsesGpu}"
+                                                          ToolTip.Tip="Smooth shading from vertex normals; off shades each face flat" />
+                                                <TextBlock x:Name="ModelRenderStatus" Grid.Column="2" Classes="caption" VerticalAlignment="Center"
+                                                           Text="{Binding #ModelViewer.Status}" ToolTip.Tip="{Binding #ModelViewer.Status}" />
+                                            </Grid>
+                                            <!-- The timeline of the clip being played. -->
+                                            <StackPanel DockPanel.Dock="Bottom" x:Name="Timeline" Spacing="2" Margin="0,8,0,0"
+                                                        IsVisible="{Binding SelectedFile.ModelPreview.HasClip, FallbackValue=False}">
+                                                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="6">
+                                                    <Button x:Name="RewindButton" Content="⏮" Padding="8,2" ToolTip.Tip="Back to the start"
+                                                            Command="{Binding SelectedFile.ModelPreview.RewindCommand}" />
+                                                    <Button Grid.Column="1" x:Name="StepBackButton" Content="◀" Padding="8,2" ToolTip.Tip="One frame back"
+                                                            Command="{Binding SelectedFile.ModelPreview.StepCommand}" CommandParameter="back" />
+                                                    <ToggleButton Grid.Column="2" x:Name="PlayButton" Padding="12,2" MinWidth="44"
+                                                                  IsChecked="{Binding SelectedFile.ModelPreview.IsPlaying}"
+                                                                  ToolTip.Tip="Play or pause (Space in the view)">
+                                                        <Panel>
+                                                            <TextBlock Text="❚❚" IsVisible="{Binding SelectedFile.ModelPreview.IsPlaying, FallbackValue=False}" />
+                                                            <TextBlock Text="▶" IsVisible="{Binding !SelectedFile.ModelPreview.IsPlaying, FallbackValue=True}" />
+                                                        </Panel>
+                                                    </ToggleButton>
+                                                    <Button Grid.Column="3" x:Name="StepButton" Content="▶|" Padding="8,2" ToolTip.Tip="One frame forward"
+                                                            Command="{Binding SelectedFile.ModelPreview.StepCommand}" CommandParameter="forward" />
+                                                    <Slider Grid.Column="4" x:Name="TimeSlider" Minimum="0" VerticalAlignment="Center"
+                                                            Maximum="{Binding SelectedFile.ModelPreview.Duration, FallbackValue=1}"
+                                                            Value="{Binding SelectedFile.ModelPreview.Time}" />
+                                                    <TextBlock Grid.Column="5" x:Name="TimeText" VerticalAlignment="Center" MinWidth="190" TextAlignment="Right"
+                                                               Text="{Binding SelectedFile.ModelPreview.TimeText}" FontSize="12" />
+                                                    <ComboBox Grid.Column="6" x:Name="SpeedBox" MinWidth="80" ToolTip.Tip="Playback speed"
+                                                              ItemsSource="{x:Static vm:ModelPreviewViewModel.Speeds}"
+                                                              SelectedItem="{Binding SelectedFile.ModelPreview.Speed}">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding StringFormat='{}{0}×'}" />
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+                                                    <CheckBox Grid.Column="7" x:Name="LoopBox" Content="Loop" IsChecked="{Binding SelectedFile.ModelPreview.Loop}" />
+                                                </Grid>
+                                                <TextBlock Classes="caption" Text="{Binding SelectedFile.ModelPreview.ClipCaption}"
+                                                           ToolTip.Tip="{Binding SelectedFile.ModelPreview.ClipCaption}" />
+                                            </StackPanel>
+                                            <Border CornerRadius="4" ClipToBounds="True">
+                                                <controls:ModelViewport x:Name="ModelViewer"
+                                                                        Model="{Binding SelectedFile.ModelPreview.Model}"
+                                                                        Textured="{Binding SelectedFile.ModelPreview.Textured}"
+                                                                        Wireframe="{Binding SelectedFile.ModelPreview.Wireframe}"
+                                                                        Player="{Binding SelectedFile.ModelPreview.Player}"
+                                                                        HighlightLines="{Binding SelectedFile.ModelPreview.HighlightLines}"
+                                                                        RayClicked="OnModelRayClicked"
+                                                                        KeyDown="OnModelViewKeyDown"
+                                                                        ToolTip.Tip="Drag to orbit, right-drag to pan, wheel to zoom. W A S D, Q and E fly (Shift for speed), the wheel then sets the speed. F or a double-click frames the model. Space plays or pauses a clip." />
+                                            </Border>
+                                        </DockPanel>
+                                        <GridSplitter Grid.Column="3" x:Name="ModelSideSplitter" ResizeDirection="Columns" DragCompleted="OnModelSideSplitterDragCompleted" />
+                                        <TabControl Grid.Column="4" x:Name="ModelSideTabs" Padding="0,4,0,0">
+                                            <!-- Collision and navmeshes: what each colour is, which to show, and what a click hit. -->
+                                            <TabItem Header="Legend" x:Name="LegendTab" FontSize="14"
+                                                     IsVisible="{Binding SelectedFile.ModelPreview.ShowingPhysics, FallbackValue=False}">
+                                                <DockPanel Margin="4,0,8,8">
+                                                    <Border DockPanel.Dock="Top" x:Name="PickedPanel" Padding="8,6" Margin="0,0,0,8" CornerRadius="4"
+                                                            Background="#22808080" IsVisible="{Binding SelectedFile.ModelPreview.HasPicked, FallbackValue=False}">
+                                                        <StackPanel Spacing="2">
+                                                            <SelectableTextBlock x:Name="PickedTitle" Text="{Binding SelectedFile.ModelPreview.Picked.Title, FallbackValue=''}"
+                                                                                 FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                            <TextBlock Text="{Binding SelectedFile.ModelPreview.Picked.Subtitle, FallbackValue=''}" FontSize="12" Opacity="0.65" />
+                                                            <ItemsControl x:Name="PickedFacts" ItemsSource="{Binding SelectedFile.ModelPreview.Picked.Facts, FallbackValue={x:Null}}" Margin="0,4,0,0">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="physics:PickedFact">
+                                                                        <Grid ColumnDefinitions="80,*" Margin="0,1">
+                                                                            <TextBlock Text="{Binding Label}" Opacity="0.65" FontSize="12" />
+                                                                            <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontSize="12" />
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <TextBlock DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap" Margin="2,0,2,6"
+                                                               IsVisible="{Binding !SelectedFile.ModelPreview.HasPicked, FallbackValue=True}"
+                                                               Text="Click a polygon in the view to see its surface or flags. Untick a line to hide those polygons; double-click a line to show it alone." />
+                                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="2,0,0,4">
+                                                        <TextBlock Text="{Binding SelectedFile.ModelPreview.LegendTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Button Grid.Column="1" x:Name="ShowAllLegendButton" Content="Show all" Padding="10,1"
+                                                                Command="{Binding SelectedFile.ModelPreview.ShowAllLegendCommand}" />
+                                                    </Grid>
+                                                    <ListBox x:Name="LegendList" Classes="dense" ItemsSource="{Binding SelectedFile.ModelPreview.Legend}"
+                                                             DoubleTapped="OnLegendDoubleTapped">
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:LegendRowViewModel">
+                                                                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Detail}">
+                                                                    <CheckBox IsChecked="{Binding IsShown}" MinWidth="0" Padding="0" VerticalAlignment="Center" />
+                                                                    <Rectangle Grid.Column="1" Width="12" Height="12" Fill="{Binding Brush}" RadiusX="2" RadiusY="2" VerticalAlignment="Center" />
+                                                                    <StackPanel Grid.Column="2" Spacing="0">
+                                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis" />
+                                                                    </StackPanel>
+                                                                    <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="12" Opacity="0.65" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </DockPanel>
+                                            </TabItem>
+                                            <!-- A character put together from its parts, or a vehicle with its wheels and doors. -->
+                                            <TabItem Header="Parts" x:Name="PartsTab" FontSize="14">
+                                                <views:PartsPanel DataContext="{Binding SelectedFile.ModelPreview}" />
+                                            </TabItem>
+                                            <!-- The clips that fit the skeleton, or those of a selected clip dictionary. -->
+                                            <TabItem Header="Clips" x:Name="ClipsTab" FontSize="14">
+                                                <DockPanel Margin="4,0,8,8">
+                                                    <TextBox DockPanel.Dock="Top" x:Name="ClipFilterBox" Classes="clearButton" Margin="0,0,0,4"
+                                                             PlaceholderText="Filter clips (walk idle -lod)" Text="{Binding SelectedFile.ModelPreview.ClipFilter}" />
+                                                    <TextBlock DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap" Margin="2,0,2,6"
+                                                               Text="{Binding SelectedFile.ModelPreview.ClipsCaption}" />
+                                                    <CheckBox DockPanel.Dock="Top" x:Name="RootMotionBox" Content="Move with the clip (root motion)" Margin="2,0,2,4"
+                                                              IsChecked="{Binding SelectedFile.ModelPreview.RootMotion}"
+                                                              ToolTip.Tip="Moves the model along as the clip's mover does, instead of playing it in place. Export GLB then keeps the movement." />
+                                                    <ListBox x:Name="ClipList" Classes="dense" AutoScrollToSelectedItem="True"
+                                                             ItemsSource="{Binding SelectedFile.ModelPreview.VisibleClips}"
+                                                             SelectedItem="{Binding SelectedFile.ModelPreview.SelectedClip}">
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:ClipRowViewModel">
+                                                                <StackPanel Spacing="0" ToolTip.Tip="{Binding}">
+                                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Duration}" Opacity="0.65" FontSize="12" />
+                                                                    </Grid>
+                                                                    <TextBlock FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis">
+                                                                        <Run Text="{Binding Dictionary}" />
+                                                                    </TextBlock>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </DockPanel>
+                                            </TabItem>
+                                            <TabItem Header="Bones" x:Name="BonesTab" FontSize="14">
+                                                <DockPanel Margin="4,0,8,8">
+                                                    <TextBlock DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap" Margin="2,0,2,6"
+                                                               Text="{Binding SelectedFile.ModelPreview.SkeletonCaption}" />
+                                                    <SelectableTextBlock DockPanel.Dock="Bottom" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="2,6,2,0"
+                                                                         Text="{Binding SelectedFile.ModelPreview.SelectedBone.Details, FallbackValue=''}" />
+                                                    <ListBox x:Name="BoneList" Classes="dense" AutoScrollToSelectedItem="True"
+                                                             ItemsSource="{Binding SelectedFile.ModelPreview.Bones}"
+                                                             SelectedItem="{Binding SelectedFile.ModelPreview.SelectedBone}">
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:BoneRowViewModel">
+                                                                <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding Details}">
+                                                                    <Border Width="{Binding Indent}" />
+                                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </DockPanel>
+                                            </TabItem>
+                                            <TabItem Header="Info" x:Name="InfoTab" FontSize="14">
+                                                <ScrollViewer>
+                                                    <StackPanel Margin="8,0,8,8">
+                                                        <!-- The textures the drawable's materials use; a click shows one in its pool. -->
+                                                        <TextBlock Text="Textures" FontWeight="SemiBold" Margin="0,0,0,4"
+                                                                   IsVisible="{Binding SelectedFile.ModelPreview.HasTextureLinks, FallbackValue=False}" />
+                                                        <ItemsControl x:Name="ModelTextureList" ItemsSource="{Binding SelectedFile.ModelPreview.TextureLinks, FallbackValue={x:Null}}"
+                                                                      Margin="0,0,0,12">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:ModelTextureRow">
+                                                                    <Button Classes="link" Click="OnModelTextureClick" IsEnabled="{Binding CanShow}"
+                                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,2"
+                                                                            ToolTip.Tip="{Binding}">
+                                                                        <StackPanel Spacing="0">
+                                                                            <TextBlock Classes="target" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis">
+                                                                                <Run Text="{Binding Role}" /><Run Text=" · " /><Run Text="{Binding Where}" />
+                                                                            </TextBlock>
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <ItemsControl ItemsSource="{Binding SelectedFile.ModelPreview.Details}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:PropertyRow">
+                                                                    <Grid ColumnDefinitions="64,*" Margin="0,2">
+                                                                        <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.65" />
+                                                                        <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </ScrollViewer>
+                                            </TabItem>
+                                        </TabControl>
+                                    </Grid>
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="Media">
+                                <!-- Its own control and view model (Views/MediaView.axaml). -->
+                                <views:MediaView DataContext="{Binding SelectedFile.MediaPreview}" />
+                            </TabItem>
+                            <TabItem Header="Script">
+                                <!-- Its own control and view model (Views/ScriptView.axaml): script data, the object graph, protected files. -->
+                                <views:ScriptView DataContext="{Binding SelectedFile.ScriptPreview}" />
+                            </TabItem>
+                            <TabItem Header="Details">
+                                <ScrollViewer>
+                                    <ItemsControl ItemsSource="{Binding SelectedFile.Details}" Margin="12,4,12,12">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PropertyRow">
+                                                <Grid ColumnDefinitions="140,*" Margin="0,3">
+                                                    <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.65" />
+                                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </TabItem>
+                        </TabControl>
+                    </Grid>
+                </Panel>
+            </Grid>
+        </Panel>
+        </Grid>
+    </DockPanel>
+    </LayoutTransformControl>
+</Window>

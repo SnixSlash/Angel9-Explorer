@@ -1,0 +1,108 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Angel9.App.ViewModels"
+        x:Class="Angel9.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="Settings – Angel9"
+        Icon="/Assets/angel9.ico"
+        Width="620" Height="640" MinWidth="480" MinHeight="400"
+        CanMinimize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="24,10,24,14">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="note" Text="Changes apply at once and are kept between runs." VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="CloseSettingsButton" Classes="accent" Content="Close" Padding="20,5"
+                        IsDefault="True" IsCancel="True" Click="OnCloseClick" />
+            </Grid>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,20,24,8" Spacing="22">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="heading" Text="EXPORT" />
+                    <TextBlock Text="Models" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <RadioButton x:Name="GlbOption" GroupName="models" Content="GLB, textures inside" IsChecked="{Binding ModelsAsGlb}" />
+                        <RadioButton GroupName="models" Content="FBX, textures inside" IsChecked="{Binding ModelsAsFbx}" />
+                        <RadioButton GroupName="models" Content="OBJ with MTL and PNG files" IsChecked="{Binding ModelsAsObj}" />
+                    </StackPanel>
+                    <TextBlock Text="Textures" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <RadioButton GroupName="textures" Content="PNG, the top level" IsChecked="{Binding TexturesAsPng}" />
+                        <RadioButton GroupName="textures" Content="DDS, every level as stored" IsChecked="{Binding TexturesAsDds}" />
+                    </StackPanel>
+                    <TextBlock Classes="note" Text="Used by Export selected (Ctrl+E), Export all shown (Ctrl+Shift+E) and the Textures tab's Export all. The Export menu has the same choices." />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="heading" Text="APPEARANCE" />
+                    <Grid ColumnDefinitions="140,Auto" RowDefinitions="Auto,Auto" RowSpacing="8">
+                        <TextBlock Text="Theme" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" x:Name="ThemeBox" MinWidth="180" ItemsSource="{x:Static vm:SettingsViewModel.Themes}"
+                                  SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Theme" />
+                        <TextBlock Grid.Row="1" Text="Interface size" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ZoomBox" MinWidth="180" ItemsSource="{x:Static vm:SettingsViewModel.Zooms}"
+                                  SelectedIndex="{Binding ZoomIndex}" AutomationProperties.Name="Interface size" />
+                    </Grid>
+                    <TextBlock Classes="note" Text="The size is on top of the display's own scaling; Ctrl+= and Ctrl+- change it, Ctrl+0 resets it. Menus and pop-ups keep the display's size." />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="heading" Text="LAYOUT" />
+                    <CheckBox x:Name="RelatedOption" Content="Related: what is linked to what you look at, under the sidebar and the map's inspector" IsChecked="{Binding ShowRelated}" />
+                    <CheckBox Content="Larger view on the Model tab: hide the entry list there" IsChecked="{Binding LargerView}" />
+                    <CheckBox Content="Map: the panel on the left (find a placed model, start views, bookmarks)" IsChecked="{Binding MapLeftShown}" />
+                    <CheckBox Content="Map: the panel on the right (the inspector)" IsChecked="{Binding MapRightShown}" />
+                    <TextBlock Classes="note" Text="Splitters remember where you leave them. The map's panels fold away by themselves while the window is too narrow for them." />
+                    <Button Content="Reset the layout" Padding="12,3" Margin="0,4,0,0" Click="OnResetLayoutClick"
+                            ToolTip.Tip="Every splitter and panel as at first" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="heading" Text="NAMES" />
+                    <TextBlock Text="{Binding NamesText}" />
+                    <TextBlock Classes="note" Text="Formats store names as hashes. Name lists (one name per line, or hash tables) turn them back into names; Names, then Harvest makes one from an archive." />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button Content="Add name lists…" Padding="12,3" Click="OnAddNamesClick" />
+                        <Button Content="Open the names folder" Padding="12,3" Click="OnOpenNamesClick" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="heading" Text="DATA" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <SelectableTextBlock x:Name="DataFolderText" Text="{Binding DataFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Open" Padding="12,3" Click="OnOpenDataClick" />
+                    </Grid>
+                    <TextBlock Classes="note" Text="Caches are used only while an archive's path, size and time match, so they never show stale data. File, then Rescan (F5) scans an archive again." />
+                    <ItemsControl x:Name="DataFolderList" ItemsSource="{Binding Folders}" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DataFolderRow">
+                                <Grid ColumnDefinitions="170,*,90" Margin="0,3" ToolTip.Tip="{Binding Path}">
+                                    <TextBlock Text="{Binding Name}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding What}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Size}" TextAlignment="Right" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding TotalText}" HorizontalAlignment="Right" Opacity="0.75" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:search="using:Angel9.App.ViewModels.Search"
+             x:Class="Angel9.App.Views.SearchPalette"
+             x:DataType="search:SearchPaletteViewModel"
+             FontFeatures="-calt, tnum">
+    <UserControl.Styles>
+        <Style Selector="ListBox.palette ListBoxItem">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding AccessibleName}" />
+        </Style>
+        <Style Selector="Border.kind">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="0,1" />
+            <Setter Property="Width" Value="38" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="#335B8DEF" />
+        </Style>
+        <Style Selector="Border.kind > TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Width="780" MaxHeight="600" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+            BoxShadow="0 10 36 0 #70000000">
+        <DockPanel>
+            <TextBox x:Name="QueryBox" DockPanel.Dock="Top" Margin="10,10,10,6" FontSize="15" Classes="clearButton"
+                     Text="{Binding Query}"
+                     AutomationProperties.Name="Search query"
+                     PlaceholderText="Search models, textures, clips, collision, placed models, strings, files, 0x hashes; x, y goes there; > for commands" />
+            <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,8" Spacing="2">
+                <TextBlock x:Name="PaletteStatus" Text="{Binding StatusText}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding StatusText}" />
+                <TextBlock Text="{x:Static search:SearchPaletteViewModel.Hint}" FontSize="11" Opacity="0.5" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox x:Name="ResultList" Classes="palette" Focusable="False" Background="Transparent"
+                     ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Search results">
+                <ListBox.DataTemplates>
+                    <DataTemplate DataType="search:PaletteHeaderRow">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0" IsHitTestVisible="False">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="12" Opacity="0.55" />
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="search:PaletteNoteRow">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Opacity="0.6" Margin="0,6" IsHitTestVisible="False" />
+                    </DataTemplate>
+                    <DataTemplate DataType="search:PaletteItemRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" ToolTip.Tip="{Binding AccessibleName}">
+                            <Border Classes="kind">
+                                <TextBlock Text="{Binding Badge}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                <Run Text="{Binding Before}" /><Run Text="{Binding Match}" FontWeight="Bold" Foreground="{DynamicResource LinkBrush}" /><Run Text="{Binding After}" />
+                            </TextBlock>
+                            <!-- Trimmed at the start: the end (the dictionary's last words, the archive) tells results apart. -->
+                            <TextBlock Grid.Column="2" Text="{Binding Context}" Opacity="0.6" FontSize="12" MaxWidth="360"
+                                       TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="search:PaletteMoreRow">
+                        <TextBlock Text="{Binding Text}" Foreground="{DynamicResource LinkBrush}" FontSize="12" Margin="48,0,0,0" />
+                    </DataTemplate>
+                    <DataTemplate DataType="search:PaletteActionRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Classes="kind" Background="#3346B56F">
+                                <TextBlock Text="CMD" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Context}" Opacity="0.6" FontSize="12" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="search:PaletteCommandRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Classes="kind">
+                                <TextBlock Text="HASH" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
+                            <TextBlock Grid.Column="2" Text="{Binding Context}" Opacity="0.6" FontSize="12" VerticalAlignment="Center"
+                                       MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.DataTemplates>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

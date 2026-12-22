@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Angel9.App.ViewModels"
+             x:Class="Angel9.App.Views.JobsPanel"
+             x:DataType="vm:JobsViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.job">
+            <Setter Property="Padding" Value="10,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Batch exports: newest first, each with its progress and what can be done with it. -->
+    <DockPanel Width="400" Margin="4">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBlock Text="EXPORT JOBS" FontSize="11" FontWeight="SemiBold" Opacity="0.6" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <Button x:Name="ClearFinishedButton" Classes="job" Content="Clear finished" Click="OnClearFinishedClick"
+                        IsVisible="{Binding HasFinished}"
+                        ToolTip.Tip="Forgets the jobs that are done or cancelled; what they exported stays" />
+                <Button x:Name="JobsFolderButton" Classes="job" Content="Jobs folder" Click="OnJobsFolderClick"
+                        ToolTip.Tip="Where the jobs are kept, so they can resume after Angel9 closes" />
+            </StackPanel>
+        </Grid>
+        <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasJobs}" TextWrapping="Wrap" Opacity="0.65" Margin="0,0,0,8"
+                   Text="No export jobs. Queue one from the Export menu: a whole archive, a dictionary, a texture pool, or an area of the map. Jobs run in the background, one after another, and carry on where they stopped if Angel9 closes." />
+        <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="JobList" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:JobRowViewModel">
+                        <Border Padding="0,0,0,12" Margin="0,0,8,0">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                                <TextBlock FontSize="12" Opacity="0.6" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Output}">
+                                    <Run Text="{Binding Formats}" /><Run Text=" → " /><Run Text="{Binding Output}" />
+                                </TextBlock>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Counts}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding Counts}" />
+                                </Grid>
+                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,2,0,2" />
+                                <TextBlock Text="{Binding Error}" FontSize="12" Foreground="#FFE06C5A" TextWrapping="Wrap"
+                                           IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+                                    <Button Classes="job" Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Pause {0}'}"
+                                            ToolTip.Tip="Stops after the items under way; Resume carries on from there" />
+                                    <Button Classes="job" Content="Resume" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Resume {0}'}"
+                                            ToolTip.Tip="Carries on with what is not done yet" />
+                                    <Button Classes="job" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Cancel {0}'}"
+                                            ToolTip.Tip="Stops for good; what is written stays" />
+                                    <Button Classes="job" Content="Show files" Command="{Binding OpenFolderCommand}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Show the files of {0}'}" />
+                                    <Button Classes="job" Content="What failed" Command="{Binding OpenFailuresCommand}" IsVisible="{Binding HasFailures}"
+                                            ToolTip.Tip="A list of the items that could not be exported, and why" />
+                                    <Button Classes="job" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding IsFinished}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Remove {0}'}"
+                                            ToolTip.Tip="Forgets the job; what it exported stays" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Angel9.App.Controls.BrandLogo"
+             AutomationProperties.Name="Angel9"
+             AutomationProperties.ControlTypeOverride="Image">
+    <!-- The Angel9 logo at whatever height it is given. Each part is a shape (alpha only) filled
+         with a theme brush, so the word turns light on a dark theme. -->
+    <Viewbox Stretch="Uniform">
+        <Panel Width="859" Height="192" RenderOptions.BitmapInterpolationMode="HighQuality">
+            <Border Background="{DynamicResource BrandMarkBrush}">
+                <Border.OpacityMask>
+                    <ImageBrush Source="/Assets/angel9-logo-mark.png" Stretch="Fill" />
+                </Border.OpacityMask>
+            </Border>
+            <Border Background="{DynamicResource BrandWordmarkBrush}">
+                <Border.OpacityMask>
+                    <ImageBrush Source="/Assets/angel9-logo-text.png" Stretch="Fill" />
+                </Border.OpacityMask>
+            </Border>
+        </Panel>
+    </Viewbox>
+</UserControl>
